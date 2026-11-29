@@ -1,6 +1,6 @@
 # CURRENT_STATE — Elon Tweet Edge
 
-_อัปเดตล่าสุด: 2026-11-29 · เฟส 1–3 เสร็จ · **Silence analysis** (SQL live · หน้าเว็บ + 🔕 Telegram — Edge Functions รอ deploy) · ถัดไป: Model v2 (silence-conditioned)_
+_อัปเดตล่าสุด: 2026-11-29 · เฟส 1–3 เสร็จ · **Silence analysis** live (SQL · หน้าเว็บ · 🔕 Telegram + /status) · ถัดไป: Model v2 (silence-conditioned)_
 
 ## ผล backtest v2 (2026-11-27) — รายละเอียดใน [reports/backtest_v2_2026-11-27.md](reports/backtest_v2_2026-11-27.md)
 - ต้นทุนสมจริงขึ้น: half-spread ตามช่วงราคา (ตารางงานวิจัย) · fee taker r·f·(1−f) r = 0.01 (gamma `feeSchedule`, culture_fees) ทั้งซื้อ/ขาย · ห้ามซื้อนอก 5–95¢ · checkpoint ชุดเดิม
@@ -94,7 +94,7 @@ GitHub Action ชม.ละครั้ง ─▶ data/hourly.json, news.json, l
 - P(ไม่โพสต์อีกจนปิด) = S(y + r) / S(y) (interpolate เป็นนาที) · y = เงียบมาแล้ว, r = เวลาที่เหลือของตลาด · ลำดับฐาน: ช่วงเวลาเริ่มเดียวกัน 90 วัน → 365 วัน → ทุกช่วงเวลา 90 วัน → 365 วัน (ใช้ฐานแรกที่ n = S(y) ≥ 30) · โค้ด: [_shared/silence.ts](supabase/functions/_shared/silence.ts) และ `silP` ใน template.html (อัลกอริทึมเดียวกัน)
 - หน้าเว็บ: การ์ด "ช่วงเงียบ" (`#silCard`) ใต้การ์ดราย 3 ชม. ใน #posts · ตัวนับสด (ทุกวินาที) · P ของตลาดที่ใกล้ปิดที่สุด + ยอดจบถ้าไม่มีโพสต์เพิ่ม · ตาราง ยาวสุดต่อวัน / ตามช่วงเวลาเริ่ม / โอกาสเงียบต่อ / แถบ 24 ชม. / รายเดือน / 15 อันดับ · การ์ดมีขอบส้มเมื่อเงียบเกิน p75 ของช่วงเวลาเริ่ม · โหลด stats ใหม่ทุก 15 นาที (`loadSilence`, `renderSilence`, `drawSilMon`)
 - Telegram 🔕 (poll, เช็กพร้อมรอบตลาด ~60 วินาที): ตลาดเหลือ < 6 ชม. และเงียบ ≥ 2 ชม. → `🔕 เงียบมา X ชม. · P(ไม่โพสต์อีกจนปิด) = Z% · ถ้าไม่มีโพสต์เพิ่ม ยอดจบ = N (bucket …)` · ส่งซ้ำเมื่อ Z เปลี่ยน ≥ 10pp (`state.silence_alerted` = {slug: {lp, z}}, รีเซ็ตเมื่อมีโพสต์ใหม่) · /status แสดงบรรทัดเดียวกันของตลาดที่ใกล้ปิดที่สุด
-- ⚠️ **Edge Functions (poll/health/telegram/paper) ยังไม่ได้ deploy** → 🔕 และบรรทัดใน /status ยังไม่ทำงานจนกว่าจะ deploy (หน้าเว็บใช้ได้แล้วเพราะเรียก SQL ตรง)
+- ✅ deploy poll/health/telegram/paper แล้ว (29 พ.ย.) · ทดสอบ /status preview: บรรทัด 🔕 แสดงถูกต้อง · ยังไม่เห็น 🔕 จริง (ต้องรอตลาดเหลือ < 6 ชม. + เงียบ ≥ 2 ชม.)
 
 ### Health check (A)
 - ยอดไม่ตรงต้องเกิดซ้ำ 2 รอบติดกัน (10 นาที) ถึงจะนับเป็นปัญหา เพื่อกันกรณีโพสต์ที่เพิ่งเข้ามาฝั่งใดฝั่งหนึ่งก่อน
@@ -167,6 +167,6 @@ for f in .cache/backtest/sql/*.sql; do npx supabase db query --remote --yes -f "
 
 ## ค้าง / ถัดไป
 - ข้อ D (latency) ยังไม่เห็นข้อความจริงจาก poll ตัวใหม่ เพราะยังไม่มีโพสต์ใหม่ขณะที่ตลาดเหลือ < 6 ชม. → เช็กที่ข้อความ ⏱/🔔 ถัดไป
-- deploy Edge Functions สำหรับ 🔕 (ดูหัวข้อ Silence analysis)
+- ดูข้อความ 🔕 จริงครั้งแรก (ตลาด 48h 28–30 พ.ย. ปิด 1 ธ.ค. 00:00 ICT)
 - เฟส 3 paper trading live / Model v2 → รายละเอียดใน [NEXT_TASKS.md](NEXT_TASKS.md)
 - ✅ GitHub Action `hourly-data` รันตาม schedule แล้ว (มี commit `data: hourly update` 25–27 พ.ย.)
