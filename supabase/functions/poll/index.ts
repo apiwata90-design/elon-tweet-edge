@@ -3,11 +3,13 @@
 // 2) every ~60 s: active markets + quotes (gamma) → state.markets; rolling 5-min mid history → price-jump alerts
 // 3) Telegram: (a) first post after ≥3 h silence (b) every new post while a market has < 6 h left
 //    every post line shows latency: posted → imported by xtracker → sent
+// 4) Telegram 🔕: market < 6 h left and silent ≥ 2 h → P(no post until close) from silence_stats() (resend on ≥ 10pp change)
 // Body {"test":true} → Telegram test · {"backfill":{"from":ISO,"to":ISO}} → upsert one window of posts (no alerts)
 import {
-  cents, esc, fetchMarkets, fmtLeft, fmtMin, getJSON, HR, internalAuth, iso, json, loadState, makeDescriber, Market, MIN,
-  pp, saveState, sb, shortTitle, telegram, th, XT,
+  cents, esc, fetchMarkets, fmtLeft, fmtMin, getJSON, HR, internalAuth, iso, json, loadSilenceStats, loadState, makeDescriber,
+  Market, MIN, officialCount, pp, saveState, sb, shortTitle, silenceLine, telegram, th, XT,
 } from "../_shared/common.ts";
+import { silP } from "../_shared/silence.ts";
 
 const SILENCE_MS = 3 * HR;       // (a)
 const FINAL_MS = 6 * HR;         // (b)
@@ -15,6 +17,8 @@ const MARKET_EVERY_MS = 55_000;  // cron 30 s → refresh markets every other ca
 const JUMP = 0.15;               // C: mid move ≥ 15pp …
 const JUMP_WINDOW = 5 * MIN;     //    … within 5 min
 const JUMP_COOLDOWN = 15 * MIN;  //    one alert per bucket per 15 min
+const QUIET_MS = 2 * HR;         // 🔕 silent ≥ 2 h (market < 6 h left)
+const QUIET_STEP = 0.10;         //    resend when P(no post until close) moves ≥ 10pp
 
 type XPost = { id: string; createdAt: string; content?: string | null; importedAt?: string | null; platformId?: string };
 type Hist = Record<string, [number, number][]>;
@@ -81,7 +85,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, backfill: { from: iso(from), to: iso(to), fetched: api.length, inserted: ids.size } });
     }
 
-    const st = await loadState(["last_post_at", "last_market_poll", "markets", "alerted_ids", "mid_hist", "jump_alerted"]);
+    const st = await loadState(["last_post_at", "last_market_poll", "markets", "alerted_ids", "mid_hist", "jump_alerted", "silence_alerted"]);
     const firstRun = st.last_post_at == null;
     const patch: Record<string, unknown> = {};
 
@@ -145,15 +149,35 @@ Deno.serve(async (req) => {
       patch.alerted_ids = [...alerted].slice(-200);
     }
 
-    const errs: string[] = [];
-    for (const msg of msgs) { try { await telegram(msg); } catch (e) { errs.push(String(e)); } }
-    if (msgs.length) out.alerts = msgs.length;
-    if (errs.length) out.alert_errors = errs;
-
     // last post time (for silence detection)
     const newest = Math.max(0, ...fresh.map((p) => Date.parse(p.createdAt)));
     if (firstRun) patch.last_post_at = Math.max(newest, ...api.map((p) => Date.parse(p.createdAt)), now - 12 * HR);
     else if (newest > prevLast) patch.last_post_at = newest;
+
+    // 4) 🔕 market < 6 h left + silent ≥ 2 h → P(no post until close) · resend when P moves ≥ 10pp (checked with the market refresh, ~60 s)
+    const lastPost = (patch.last_post_at as number | undefined) ?? st.last_post_at;
+    if (patch.markets && lastPost && !firstRun) {
+      try {
+        const prev: Record<string, { lp: number; z: number }> = st.silence_alerted ?? {}, next: typeof prev = {};
+        const due = markets.filter((m) => m.s <= now && m.e > now && m.e - now < FINAL_MS);
+        if (now - lastPost >= QUIET_MS && due.length) {
+          const ss = await loadSilenceStats();
+          for (const m of due) {
+            const s = silP(ss, lastPost, now, m.e), p0 = prev[m.slug];
+            if (!s) continue;
+            if (p0 && p0.lp === lastPost && Math.abs(s.p - p0.z) < QUIET_STEP) { next[m.slug] = p0; continue; }
+            msgs.push(silenceLine(m, await officialCount(m.id), lastPost, now, ss));
+            next[m.slug] = { lp: lastPost, z: s.p };
+          }
+        }
+        patch.silence_alerted = next;
+      } catch (e) { out.silence_error = String(e); }
+    }
+
+    const errs: string[] = [];
+    for (const msg of msgs) { try { await telegram(msg); } catch (e) { errs.push(String(e)); } }
+    if (msgs.length) out.alerts = msgs.length;
+    if (errs.length) out.alert_errors = errs;
 
     patch.poll_ok_at = now;  // A: health check reads this
     await saveState(patch);

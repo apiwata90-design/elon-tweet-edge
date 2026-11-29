@@ -1,6 +1,6 @@
 # CURRENT_STATE — Elon Tweet Edge
 
-_อัปเดตล่าสุด: 2026-11-27 · เฟส 1 เสร็จ · เฟส 2 เสร็จ · หน้าเว็บเพิ่มส่วน "วันนี้" · Backtest v2 เสร็จ · **เฟส 3 live paper trading เปิดแล้ว** (27 พ.ย.)_
+_อัปเดตล่าสุด: 2026-11-29 · เฟส 1–3 เสร็จ · **Silence analysis** (SQL live · หน้าเว็บ + 🔕 Telegram — Edge Functions รอ deploy) · ถัดไป: Model v2 (silence-conditioned)_
 
 ## ผล backtest v2 (2026-11-27) — รายละเอียดใน [reports/backtest_v2_2026-11-27.md](reports/backtest_v2_2026-11-27.md)
 - ต้นทุนสมจริงขึ้น: half-spread ตามช่วงราคา (ตารางงานวิจัย) · fee taker r·f·(1−f) r = 0.01 (gamma `feeSchedule`, culture_fees) ทั้งซื้อ/ขาย · ห้ามซื้อนอก 5–95¢ · checkpoint ชุดเดิม
@@ -87,6 +87,15 @@ GitHub Action ชม.ละครั้ง ─▶ data/hourly.json, news.json, l
 - ยอดปัจจุบัน = xtracker stats.total (fallback นับจากตาราง posts) · โมเดล = `nowcast` 20,000 sims (ไม่ fix seed)
 - หน้าเว็บส่วน "Paper trading" (`#paper`): แท็บ Live / Backtest v2 · ตาราง 1/3/7/30 วัน/ทั้งหมด (ไม้ · ถูก · PnL · ROI) · กราฟ PnL สะสม · ไม้ที่ถืออยู่ · โหลดใหม่ทุก 5 นาที (`loadPaper`, `renderPaper`, `drawPaper`)
 
+### Silence analysis (ช่วงเงียบ) — 2026-11-29
+- SQL (migration `20261129120000_silence.sql`, push แล้ว · anon เรียกผ่าน `/rest/v1/rpc/...` ได้):
+  - `silence_gaps(days int, min_hours numeric default 0)` → (start_ts, end_ts, hours) ด้วย `lag(created_at)` · ไม่รวมช่วงเงียบปัจจุบัน (ยังไม่จบ)
+  - `silence_stats()` → JSON (~12 KB, ~1 วินาที): `daily` (ยาวสุดต่อวัน 08:00→08:00 ICT, 30/90/365: p25–p90, max, % ≥8h/≥10h) · `slots` (เริ่มเงียบทีละ 3 ชม. ICT, เงียบ ≥ 1 ชม., 90/365: n, p50, p75, p90, P≥6h, P≥9h) · `cont` (y = 1..10 ชม. → P(≥ y+1..+4)) · `hist6` (ชม.เริ่ม/จบของช่วง ≥ 6h) · `monthly8` · `top` (15 ครั้ง) · `surv` (จำนวนช่วงเงียบ ≥ t ทุก 10 นาที ต่อช่วงเวลาเริ่ม, ช่องสุดท้าย = ≥ 36 ชม.)
+- P(ไม่โพสต์อีกจนปิด) = S(y + r) / S(y) (interpolate เป็นนาที) · y = เงียบมาแล้ว, r = เวลาที่เหลือของตลาด · ลำดับฐาน: ช่วงเวลาเริ่มเดียวกัน 90 วัน → 365 วัน → ทุกช่วงเวลา 90 วัน → 365 วัน (ใช้ฐานแรกที่ n = S(y) ≥ 30) · โค้ด: [_shared/silence.ts](supabase/functions/_shared/silence.ts) และ `silP` ใน template.html (อัลกอริทึมเดียวกัน)
+- หน้าเว็บ: การ์ด "ช่วงเงียบ" (`#silCard`) ใต้การ์ดราย 3 ชม. ใน #posts · ตัวนับสด (ทุกวินาที) · P ของตลาดที่ใกล้ปิดที่สุด + ยอดจบถ้าไม่มีโพสต์เพิ่ม · ตาราง ยาวสุดต่อวัน / ตามช่วงเวลาเริ่ม / โอกาสเงียบต่อ / แถบ 24 ชม. / รายเดือน / 15 อันดับ · การ์ดมีขอบส้มเมื่อเงียบเกิน p75 ของช่วงเวลาเริ่ม · โหลด stats ใหม่ทุก 15 นาที (`loadSilence`, `renderSilence`, `drawSilMon`)
+- Telegram 🔕 (poll, เช็กพร้อมรอบตลาด ~60 วินาที): ตลาดเหลือ < 6 ชม. และเงียบ ≥ 2 ชม. → `🔕 เงียบมา X ชม. · P(ไม่โพสต์อีกจนปิด) = Z% · ถ้าไม่มีโพสต์เพิ่ม ยอดจบ = N (bucket …)` · ส่งซ้ำเมื่อ Z เปลี่ยน ≥ 10pp (`state.silence_alerted` = {slug: {lp, z}}, รีเซ็ตเมื่อมีโพสต์ใหม่) · /status แสดงบรรทัดเดียวกันของตลาดที่ใกล้ปิดที่สุด
+- ⚠️ **Edge Functions (poll/health/telegram/paper) ยังไม่ได้ deploy** → 🔕 และบรรทัดใน /status ยังไม่ทำงานจนกว่าจะ deploy (หน้าเว็บใช้ได้แล้วเพราะเรียก SQL ตรง)
+
 ### Health check (A)
 - ยอดไม่ตรงต้องเกิดซ้ำ 2 รอบติดกัน (10 นาที) ถึงจะนับเป็นปัญหา เพื่อกันกรณีโพสต์ที่เพิ่งเข้ามาฝั่งใดฝั่งหนึ่งก่อน
 - ถ้าระบบอยู่ในสถานะ down อยู่แล้ว health จะยังรันต่อแม้ไม่มีตลาดเหลือ < 4 ชม. เพื่อให้ส่ง ✅ ได้
@@ -105,9 +114,9 @@ GitHub Action ชม.ละครั้ง ─▶ data/hourly.json, news.json, l
 - หน้าเว็บมีแค่ publishable key
 
 ## ไฟล์
-- `supabase/functions/_shared/common.ts`: helper ร่วม (state, telegram, markets, /status, ข้อความโมเดล) · `model.ts` โมเดล · `slug.ts`
+- `supabase/functions/_shared/common.ts`: helper ร่วม (state, telegram, markets, /status, ข้อความโมเดล, `silenceLine`) · `model.ts` โมเดล · `silence.ts` P(ไม่โพสต์จนปิด) · `paper.ts` · `slug.ts`
 - `supabase/functions/poll|health|telegram/index.ts`
-- `supabase/migrations/`: `…140000_init` (ตาราง/RLS/Realtime) · `…140100_cron` (Vault/cron poll) · `…160000_phase1` (price_cache, webhook secret, `private.invoke_fn`, cron health, cleanup 2 วัน) · `20261126090000_phase2` (`hourly_counts()`, paper_decisions, paper_positions)
+- `supabase/migrations/`: `…140000_init` (ตาราง/RLS/Realtime) · `…140100_cron` (Vault/cron poll) · `…160000_phase1` (price_cache, webhook secret, `private.invoke_fn`, cron health, cleanup 2 วัน) · `20261126090000_phase2` (`hourly_counts()`, paper_decisions, paper_positions) · `20261127120000_phase3` (cron paper) · `20261129120000_silence` (`silence_gaps`, `silence_stats`)
 - `template.html` → `python build.py` → `index.html` (build.py ดึง SNAP จาก index.html เดิม)
 
 ## วิธีเช็ก
@@ -118,6 +127,8 @@ $Q "select j.jobname, d.status, d.start_time from cron.job_run_details d join cr
 $Q "select id, status_code, content::text from net._http_response order by id desc limit 8"   # ผลของ poll/health/telegram
 $Q "select value from state where key='health'"                                                 # สถานะ health
 $Q "select count(*), min(created_at), max(created_at) from posts"
+$Q "select * from silence_gaps(7, 6)"                                                            # ช่วงเงียบ ≥ 6 ชม. 7 วันล่าสุด
+$Q "select value from state where key='silence_alerted'"                                        # 🔕 ที่ส่งไปแล้ว
 
 # เรียกด้วยมือ
 npx supabase db query --remote "select private.invoke_fn('poll')"
@@ -156,5 +167,6 @@ for f in .cache/backtest/sql/*.sql; do npx supabase db query --remote --yes -f "
 
 ## ค้าง / ถัดไป
 - ข้อ D (latency) ยังไม่เห็นข้อความจริงจาก poll ตัวใหม่ เพราะยังไม่มีโพสต์ใหม่ขณะที่ตลาดเหลือ < 6 ชม. → เช็กที่ข้อความ ⏱/🔔 ถัดไป
-- เฟส 3 paper trading live → รายละเอียดใน [NEXT_TASKS.md](NEXT_TASKS.md)
+- deploy Edge Functions สำหรับ 🔕 (ดูหัวข้อ Silence analysis)
+- เฟส 3 paper trading live / Model v2 → รายละเอียดใน [NEXT_TASKS.md](NEXT_TASKS.md)
 - ✅ GitHub Action `hourly-data` รันตาม schedule แล้ว (มี commit `data: hourly update` 25–27 พ.ย.)

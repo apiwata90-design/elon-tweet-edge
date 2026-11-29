@@ -54,6 +54,7 @@ tr.lvm1 td{background:light-dark(#fbe1de,#3b1e1c)}tr.lvm2 td{background:light-da
 .heat{display:grid;grid-template-columns:44px repeat(24,minmax(0,1fr));gap:2px;font-size:11px}
 .heat div{height:22px;border-radius:3px;display:flex;align-items:center;justify-content:center}
 .heat .l{justify-content:flex-start;color:var(--mut)}
+.card.silhot{border-color:var(--acc);box-shadow:inset 4px 0 var(--acc)}
 .feed{display:grid;gap:8px;max-height:520px;overflow:auto}.feed div{border-bottom:1px solid var(--line);padding:6px 0;font-size:14px}.feed time{color:var(--mut);font-size:12px;display:block}
 a{color:inherit}a.src{color:var(--mut);font-size:13px}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
@@ -74,7 +75,7 @@ html{scroll-padding-top:56px}
     <button id="btnNow">อัปเดตเดี๋ยวนี้</button>
     <button id="btnAlert" aria-pressed="false" title="แจ้งเตือนในเบราว์เซอร์ + เสียง เมื่อมีโพสต์ใหม่ (ต้องเปิดหน้านี้ค้างไว้)">🔔 แจ้งเตือน: ปิด</button></div>
 </header>
-<nav class="nav scroll" aria-label="sections"><a href="#now">ตลาดตอนนี้</a><a href="#avg">ค่าเฉลี่ย</a><a href="#time">ช่วงเวลา</a><a href="#anom">วันผิดปกติ</a><a href="#events">อีเวนต์</a><a href="#posts">วันนี้ / โพสต์</a><a href="#paper">Paper trading</a><a href="#method">วิธีคิด</a></nav>
+<nav class="nav scroll" aria-label="sections"><a href="#now">ตลาดตอนนี้</a><a href="#avg">ค่าเฉลี่ย</a><a href="#time">ช่วงเวลา</a><a href="#anom">วันผิดปกติ</a><a href="#events">อีเวนต์</a><a href="#posts">วันนี้ / โพสต์</a><a href="#silCard">ช่วงเงียบ</a><a href="#paper">Paper trading</a><a href="#method">วิธีคิด</a></nav>
 
 <section class="band" id="now">
   <div class="tabs" id="tabs" role="group" aria-label="เลือกตลาด"></div>
@@ -136,6 +137,21 @@ html{scroll-padding-top:56px}
     <div class="fig s" id="figToday"><svg></svg></div>
     <p class="sm mut" id="slotNote"></p>
     <div class="scroll"><table id="tblToday" style="min-width:340px"></table></div></div>
+  <div class="card" id="silCard" style="margin-top:16px"><h3>ช่วงเงียบ</h3>
+    <p class="mut sm">ช่วงเงียบ = เวลาระหว่างโพสต์ที่นับได้ 2 โพสต์ติดกัน (ตาราง posts ตั้งแต่ พ.ย. 2025) · เวลาไทย (ICT) · P(ไม่โพสต์อีกจนปิด) = ในอดีต ช่วงเงียบที่ยาวถึงตอนนี้แล้ว มีกี่ % ที่ยาวต่อไปจนถึงเวลาปิดตลาด (เลือกช่วงเงียบที่เริ่มในช่วง 3 ชม. เดียวกันก่อน ถ้ามีตัวอย่าง ≥ 30)</p>
+    <div class="read" id="silRead"></div>
+    <div class="grid2">
+      <div><h3>ช่วงเงียบยาวสุดต่อวัน (วันเริ่ม 08:00 ICT)</h3><div class="scroll"><table id="tblSilDay" style="min-width:440px"></table></div></div>
+      <div><h3>ตามช่วงเวลาที่เริ่มเงียบ (เงียบ ≥ 1 ชม. · 90 วัน)</h3><div class="scroll"><table id="tblSilSlot" style="min-width:420px"></table></div></div>
+    </div>
+    <h3>โอกาสเงียบต่อ (ทุกช่วงเวลา)</h3><div class="scroll"><table id="tblSilCont" style="min-width:600px"></table></div>
+    <p class="sm mut">แต่ละช่อง = P(เงียบต่ออีก ≥ +k ชม. | เงียบมาแล้ว y ชม.) · n = จำนวนช่วงเงียบที่ยาว ≥ y ชม. · สีเทา = n &lt; 30</p>
+    <h3>ชั่วโมงที่ช่วงเงียบ ≥ 6 ชม. เริ่ม / จบ (ICT)</h3><div class="scroll"><div class="heat" id="silHeat" style="min-width:680px;grid-template-columns:92px repeat(24,minmax(0,1fr))"></div></div>
+    <div class="grid2" style="margin-top:12px">
+      <div><h3>จำนวนช่วงเงียบ ≥ 8 ชม. รายเดือน</h3><div class="fig s" id="figSilMon"><svg></svg></div><p class="sm mut">นับตามเดือนที่เริ่มเงียบ · แท่งเทา = เดือนที่ข้อมูลไม่เต็มเดือน</p></div>
+      <div><h3>15 ครั้งที่เงียบนานที่สุด (365 วัน)</h3><div class="scroll"><table id="tblSilTop" style="min-width:380px"></table></div><p class="sm mut" id="silTopNote"></p></div>
+    </div>
+  </div>
   <h3>โพสต์ล่าสุด</h3><p class="mut sm" id="silence"></p>
   <div class="card feed" id="feed"></div>
 </section>
@@ -217,7 +233,7 @@ function bars(id,vals,labels,o={}){const{s,W,H}=svgBox(id);if(!W)return;const pl
     const step=W<520?Math.ceil(vals.length/8):Math.ceil(vals.length/24);if(i%step===0)g+=T(x+w/2,H-6,labels[i])});s.innerHTML=g}
 const ro=new ResizeObserver(()=>drawAll());
 let cache={};
-function drawAll(){drawPaper();if(!cache.h)return;drawScale();drawTime();drawDay();drawMon();drawToday()}
+function drawAll(){drawPaper();drawSilMon();if(!cache.h)return;drawScale();drawTime();drawDay();drawMon();drawToday()}
 
 /* ---------- market readout ---------- */
 function curMarket(){return S.tr[S.sel]}
@@ -384,6 +400,51 @@ function drawToday(){const td=cache.today;const{s,W,H}=svgBox('#figToday');if(!t
     const lp=pts[pts.length-1],win=td.mode==='win';if(!win)g+=`<line x1="${lp[0]}" y1="${lp[1]}" x2="${W-pr}" y2="${yc(live.mean)}" stroke="var(--acc)" stroke-width="2" stroke-dasharray="5 4" opacity=".7"/>`;
     pts.forEach(p=>{g+=`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--acc)"/>`});g+=win?T(lp[0]-4,lp[1]-8,'สะสม '+lp[2].toFixed(1)+'/วัน','end','var(--acc)',12):T(lp[0]-4,lp[1]-8,'สะสม '+lp[2],'end','var(--acc)',12)+T(W-pr-2,yc(live.mean)-8,'~'+Math.round(live.mean),'end','var(--acc)',12)}
   s.innerHTML=g}
+/* ---------- ช่วงเงียบ: silence_stats() RPC · P(ไม่โพสต์อีกจนปิด) = S(y+r)/S(y) — อัลกอริทึมเดียวกับ supabase/functions/_shared/silence.ts ---------- */
+const SIL={st:null,at:0,err:null,lp:0};
+async function loadSilence(){try{const r=await fetch(`${SB_URL}/rest/v1/rpc/silence_stats`,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:'{}'});
+  if(!r.ok)throw Error('HTTP '+r.status);SIL.st=await r.json();SIL.at=Date.now();SIL.err=null}catch(e){SIL.err=String(e)}renderSilence()}
+const slotOfT=ms=>Math.floor(((ms+ICT)%DAY+DAY)%DAY/SLOT);
+const slotLab=k=>`${String(k*3).padStart(2,'0')}–${String(k*3+3).padStart(2,'0')} น.`;
+const fmtSil=ms=>`${Math.floor(ms/HR)} ชม. ${String(Math.floor(ms%HR/6e4)).padStart(2,'0')} นาที`;
+function survAt(a,h,step,cap){if(!a?.length)return 0;const ci=Math.round(cap*60/step),x=Math.max(0,h*60/step),i=Math.floor(x),v=j=>j<a.length?a[j]:a.length-1>=ci?a[a.length-1]:0;return v(i)+(v(i+1)-v(i))*(x-i)}
+function silP(st,lp,now,close,minN=30){const y=Math.max(0,(now-lp)/HR),r=Math.max(0,(close-now)/HR),k=slotOfT(lp);let best=null;
+  for(const[w,key,slot]of[['90',String(k),k],['365',String(k),k],['90','all',null],['365','all',null]]){const a=st.surv?.[w]?.[key],n=survAt(a,y,st.surv_step_min,st.surv_cap_h);if(!(n>0))continue;
+    const res={p:r<=0?1:Math.min(1,survAt(a,y+r,st.surv_step_min,st.surv_cap_h)/n),n,w,slot,enough:n>=minN};if(res.enough)return res;if(!best||n>best.n)best=res}return best}
+function lastPostT(){const now=NOW(),a=[...S.recent.values()].reduce((m,p)=>p.t<now?Math.max(m,p.t):m,0),b=SIL.st?.last_post?Date.parse(SIL.st.last_post):0;
+  return Math.max(a,b<now?b:0)||(cache.h?lastFromBins(cache.h):0)}
+function renderSilence(){const st=SIL.st,el=$('#silRead');
+  if(!st){el.innerHTML=`<div><span>ช่วงเงียบ</span><b>—</b><span>${SIL.err?'โหลดไม่ได้: '+esc(SIL.err):'กำลังโหลด…'}</span></div>`;return}
+  const now=NOW(),lp=lastPostT(),y=lp?(now-lp)/HR:0,k=lp?slotOfT(lp):null;SIL.lp=lp;
+  const sl=(st.slots?.['90']||[]).find(x=>x.slot===k),p75=sl?.p75,over=!!(lp&&p75!=null&&y>p75);
+  const m=S.tr.filter(t=>t.s<=now&&t.e>now).sort((a,b)=>a.e-b.e)[0];let pc=['—','ไม่มีตลาดที่เปิดอยู่'];
+  if(m&&lp){const s=silP(st,lp,now,m.e);let cur=exact(m.s,Math.min(now,m.e));if(S.live&&S.official[m.id]!=null)cur=Math.max(cur,S.official[m.id]);
+    const b=(S.prices[m.slug]||[]).find(p=>{const[lo,hi]=parseB(p.t);return cur>=lo&&cur<=hi});
+    pc=[s?pct(s.p):'—',`${esc(m.short)} ปิดในอีก ${fmtLeft(m.e-now)} · ถ้าไม่มีโพสต์เพิ่ม ยอดจบ = <b style="display:inline;font:inherit">${cur}</b>${b?` (bucket ${esc(b.t)})`:''}`+
+      (s?` · ฐาน: ${s.slot==null?'ทุกช่วงเวลา':'เริ่มเงียบ '+slotLab(s.slot)} ${s.w} วัน, n = ${Math.round(s.n)}${s.enough?'':' (ตัวอย่างน้อย)'}`:'')]}
+  el.innerHTML=[
+   ['เงียบมาแล้ว',`<span id="silClock">${lp?fmtSil(now-lp):'—'}</span>`,lp?`โพสต์ล่าสุด ${fICT.format(new Date(lp))} · เริ่มเงียบช่วง ${slotLab(k)}`+(over?` · <b style="display:inline;font:inherit;color:var(--acc)">เกิน p75 ของช่วงนี้</b>`:''):'',over],
+   ['P(ไม่โพสต์อีกจนปิด)',pc[0],pc[1]],
+   ['p75 ของช่วงเวลานี้',p75!=null?p75.toFixed(1)+' ชม.':'—',sl?`ช่วงเงียบ ≥ 1 ชม. ที่เริ่ม ${slotLab(k)} · 90 วัน · n = ${sl.n} · p90 ${sl.p90!=null?sl.p90.toFixed(1):'—'} ชม.`:'']
+  ].map(([a,b,c,hot])=>`<div class="${hot?'hot':''}"><span>${a}</span><b>${b}</b><span>${c}</span></div>`).join('');
+  $('#silCard').classList.toggle('silhot',over);
+  const H=v=>v==null?'—':(+v).toFixed(1),P=v=>v==null?'—':Math.round(v*100)+'%';
+  $('#tblSilDay').innerHTML='<thead><tr><th>ย้อนหลัง</th><th class="n">วัน</th><th class="n">p25</th><th class="n">p50</th><th class="n">p75</th><th class="n">p90</th><th class="n">max</th><th class="n">≥ 8 ชม.</th><th class="n">≥ 10 ชม.</th></tr></thead><tbody>'+
+    ['30','90','365'].map(w=>{const d=st.daily?.[w]||{};return`<tr><td>${w} วัน</td><td class="n">${d.days??0}</td><td class="n">${H(d.p25)}</td><td class="n"><b>${H(d.p50)}</b></td><td class="n">${H(d.p75)}</td><td class="n">${H(d.p90)}</td><td class="n">${H(d.max)}</td><td class="n">${P(d.ge8)}</td><td class="n">${P(d.ge10)}</td></tr>`}).join('')+'</tbody>';
+  $('#tblSilSlot').innerHTML='<thead><tr><th>เริ่มเงียบ</th><th class="n">n</th><th class="n">p50</th><th class="n">p75</th><th class="n">p90</th><th class="n">P(≥ 6 ชม.)</th><th class="n">P(≥ 9 ชม.)</th></tr></thead><tbody>'+
+    (st.slots?.['90']||[]).map(r=>`<tr class="${r.slot===k?'edge':''}"><td class="num">${slotLab(r.slot)}${r.slot===k?' ●':''}</td><td class="n">${r.n}</td><td class="n">${H(r.p50)}</td><td class="n"><b>${H(r.p75)}</b></td><td class="n">${H(r.p90)}</td><td class="n">${P(r.ge6)}</td><td class="n">${P(r.ge9)}</td></tr>`).join('')+'</tbody>';
+  const yi=Math.floor(y),cw=['90','365'].map(w=>st.cont?.[w]||[]);
+  $('#tblSilCont').innerHTML='<thead><tr><th>เงียบมาแล้ว</th>'+['90','365'].map(w=>`<th class="n">n (${w} วัน)</th>`+[1,2,3,4].map(k=>`<th class="n">+${k} ชม.</th>`).join('')).join('')+'</tr></thead><tbody>'+
+    cw[0].map((r,i)=>`<tr class="${r.y===yi?'edge':''}"><td class="num">${r.y} ชม.${r.y===yi?' ●':''}</td>`+cw.map(c=>{const q=c[i]||{},lo=!(q.n>=30);return`<td class="n mut">${q.n??0}</td>`+[1,2,3,4].map(k=>`<td class="n ${lo?'mut':''}">${P(q['p'+k])}</td>`).join('')}).join('')+'</tr>').join('')+'</tbody>';
+  const hr=[...Array(24)].map((_,i)=>`<div class="l" style="justify-content:center">${i%3?'':i}</div>`).join('');
+  $('#silHeat').innerHTML='<div class="l"></div>'+hr+[['เริ่ม · 90 วัน','90','start'],['จบ · 90 วัน','90','end'],['เริ่ม · 365 วัน','365','start'],['จบ · 365 วัน','365','end']].map(([lab,w,f])=>{const a=st.hist6?.[w]?.[f]||[],mx=Math.max(1,...a);
+    return`<div class="l">${lab}</div>`+a.map((v,i)=>`<div title="${lab} ${i}:00–${i+1}:00 น.: ${v} ครั้ง" style="background:color-mix(in srgb,var(--acc) ${Math.round(v/mx*85)}%,var(--card));color:${v/mx>.55?'#fff':'var(--mut)'}">${v||''}</div>`).join('')}).join('');
+  const top=st.top||[];$('#tblSilTop').innerHTML='<thead><tr><th class="n">#</th><th>เริ่ม (ICT)</th><th>จบ (ICT)</th><th class="n">ชม.</th></tr></thead><tbody>'+
+    top.map((r,i)=>`<tr><td class="n">${i+1}</td><td class="num">${fICT.format(new Date(r.s))}</td><td class="num">${fICT.format(new Date(r.e))}</td><td class="n"><b>${(+r.h).toFixed(1)}</b></td></tr>`).join('')+'</tbody>';
+  const rank=top.filter(r=>+r.h>y).length+1;$('#silTopNote').textContent=lp&&top.length&&rank<=15?`ช่วงเงียบตอนนี้ (${y.toFixed(1)} ชม., ยังไม่จบ) ยาวเป็นอันดับ ${rank} ของ 365 วัน`:'';
+  drawSilMon()}
+function drawSilMon(){const st=SIL.st;if(!st?.monthly8)return;const a=st.monthly8,dim=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).getUTCDate();
+  bars('#figSilMon',a.map(x=>x.n),a.map(x=>x.m.slice(2).replace('-','/')),{col:i=>a[i].days<dim(a[i].m)?'var(--mut)':'var(--ink)'})}
 /* ---------- paper trading (paper_positions ผ่าน publishable key) ---------- */
 const PAPER={mode:'live',rows:{},at:{},err:null};
 const AG=[['2x','var(--acc)','','T−24.5h, T−17.5h'],['3x','var(--ink)','','T−16h, T−7h, T−2.5h'],['avg7d','var(--mut)','5 4','ซื้อตอนเปิดตลาด']];
@@ -438,13 +499,14 @@ async function loadSide(){try{const j=await getJSON('data/news.json',8000);S.new
   try{const j=await getJSON('data/launches.json',8000);S.launches=j.items||[]}catch(e){try{const j=await getJSON(`${LL}/launch/upcoming/?search=starship&limit=6`);S.launches=(j.results||[]).map(r=>({d:r.net,t:r.name+(r.status?.abbrev?` · ${r.status.abbrev}`:''),type:'Starship launch',est:r.status?.abbrev!=='Go'}))}catch(e){}}
   store.set('etxLL',{t:Date.now(),v:S.launches})}
 function compute(){const h=series();cache.h=h;cache.R=mkR(h);cache.daily=daily(h)}
-function renderAll(){compute();renderTabs();nowcast();renderAvg();drawTime();drawMon();anomalies();drawDay();renderEvents();renderToday();renderFeed();setStat()}
+function renderAll(){compute();renderTabs();nowcast();renderAvg();drawTime();drawMon();anomalies();drawDay();renderEvents();renderToday();renderSilence();renderFeed();setStat()}
 function setStat(){$('#dot').className='dot'+(S.live?' live':'');$('#stat').textContent=S.live?`LIVE${RT.on?' · REALTIME':''} · อัปเดต ${fICT.format(new Date(S.last||Date.now()))} ICT`:`SNAPSHOT · ${fICT.format(new Date(Date.parse(SNAP.snapTime)))} ICT`}
 let timer;async function cycle(full){clearTimeout(timer);$('#stat').textContent='กำลังดึงข้อมูล…';
   try{S.live=true;if(full)await tryHourlyFile();await refreshPosts();S.last=Date.now()}catch(e){S.live=false}
   if(full||!S.tr.length){const prev=curMarket()?.slug;await loadTrackings();const k=S.tr.findIndex(m=>m.slug===prev);S.sel=k>=0?k:Math.max(0,S.tr.findIndex(m=>m.s<=NOW()))}await loadPrices(curMarket());if(full)await loadSide();renderAll();
   timer=setTimeout(()=>cycle(false),S.set.refresh*6e4)}
-let tick=0;setInterval(()=>{const m=curMarket(),el=$('#cd');if(m&&el)el.textContent=fmtLeft(Math.max(0,m.e-NOW()));tick++;if(S.live&&tick%3600===0)cycle(true);if(tick%60===0&&cache.R)renderToday()},1000);
+let tick=0;setInterval(()=>{const m=curMarket(),el=$('#cd');if(m&&el)el.textContent=fmtLeft(Math.max(0,m.e-NOW()));tick++;if(S.live&&tick%3600===0)cycle(true);if(tick%60===0&&cache.R){renderToday();renderSilence()}
+  const sc=$('#silClock');if(sc&&SIL.lp)sc.textContent=fmtSil(Math.max(0,NOW()-SIL.lp))},1000);
 
 /* ---------- realtime (Supabase) + fast prices ----------
    Supabase ใช้ได้ → โพสต์ใหม่เข้ามาทันทีผ่าน Realtime · ใช้ไม่ได้ → ยังดึง xtracker ตรงตามรอบรีเฟรชเดิม (cycle) */
@@ -477,7 +539,8 @@ $('#refresh').addEventListener('change',e=>{S.set.refresh=+e.target.value;save()
 $('#btnNow').addEventListener('click',()=>cycle(true));
 $('#slotTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.slotW=+b.dataset.w;renderToday()});
 $('#btnAlert').addEventListener('click',async()=>{S.set.alert=!S.set.alert;if(S.set.alert){beep();if('Notification'in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch(e){}}}save();setAlertBtn()});
-for(const id of['#figScale','#figHour','#figDow','#figMon','#figDay','#figToday','#figPaper'])ro.observe($(id));
+for(const id of['#figScale','#figHour','#figDow','#figMon','#figDay','#figToday','#figPaper','#figSilMon'])ro.observe($(id));
+loadSilence();setInterval(()=>{if(!document.hidden)loadSilence()},15*6e4);
 $('#paperTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;PAPER.mode=b.dataset.m;renderPaper();refreshPaper()});
 refreshPaper(true);setInterval(()=>{if(!document.hidden&&PAPER.mode==='live')refreshPaper()},6e4);
 loadCache();$('#refresh').value=S.set.refresh;$('#wgt').value=S.set.w;$('#thr').value=S.set.thr;$('#boost').value=S.set.boost;

@@ -2,6 +2,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { bucketProbs, BucketP, DAY, edgeIcon, nowcast, probAtLeast, Series } from "./model.ts";
 import { slugCandidates } from "./slug.ts";
+import { basisText, SilenceStats, silP } from "./silence.ts";
 
 export const XT = "https://xtracker.polymarket.com/api";
 export const GM = "https://gamma-api.polymarket.com";
@@ -184,6 +185,22 @@ export function makeDescriber(now: number) {
   };
 }
 
+// ---------- silence (ช่วงเงียบ) ----------
+export async function loadSilenceStats(): Promise<SilenceStats> {
+  const { data, error } = await sb.rpc("silence_stats");
+  if (error) throw error;
+  return data as SilenceStats;
+}
+
+/** 🔕 line: silent for X h · P(no post until close) · final count if nothing more is posted */
+export function silenceLine(m: Market, cur: number | null, lastPost: number, now: number, st: SilenceStats) {
+  const s = silP(st, lastPost, now, m.e);
+  const b = bucketOf(m, cur);
+  return `🔕 เงียบมา <b>${((now - lastPost) / HR).toFixed(1)} ชม.</b> · P(ไม่โพสต์อีกจนปิด) = <b>${s ? pct(s.p) : "—"}</b>` +
+    (cur != null ? ` · ถ้าไม่มีโพสต์เพิ่ม ยอดจบ = <b>${cur}</b>${b ? ` (bucket ${esc(b.t)})` : ""}` : "") +
+    `\n<i>${esc(shortTitle(m.title))} ปิดในอีก ${fmtLeft(m.e - now)}${s ? ` · ฐาน: ${basisText(s)}` : ""}</i>`;
+}
+
 /** text for /status */
 export async function buildStatus(now: number) {
   const st = await loadState(["markets", "poll_ok_at", "health", "last_post_at"]);
@@ -198,7 +215,13 @@ export async function buildStatus(now: number) {
   const sys = h.down
     ? `⚠️ ระบบมีปัญหา: ${esc((h.reasons ?? []).join(" · "))} (ตั้งแต่ ${th(h.since)})`
     : `✅ ระบบปกติ`;
-  const silence = st.last_post_at ? `🤫 เงียบมา ${((now - st.last_post_at) / HR).toFixed(1)} ชม. (โพสต์ล่าสุด ${th(st.last_post_at)})` : "";
+  let silence = st.last_post_at ? `🤫 โพสต์ล่าสุด ${th(st.last_post_at)}` : "";
+  const near = markets.find((m) => m.s <= now);  // open market closest to its close
+  if (st.last_post_at && near) {
+    try {
+      silence = `${silenceLine(near, await officialCount(near.id), st.last_post_at, now, await loadSilenceStats())}\n${silence}`;
+    } catch (e) { console.error("silence", String(e)); }
+  }
   return [`<b>สถานะ</b> · ${th(now)} (เวลาไทย)`, ...lines, `${sys} · poll ล่าสุด ${pollAge ?? "—"} วินาทีที่แล้ว`, silence]
     .filter(Boolean).join("\n\n");
 }

@@ -1,6 +1,10 @@
 # NEXT_TASKS — Elon Tweet Edge
 
-_อัปเดต 2026-11-27 · ✅ Backtest v2 · ✅ เฟส 3 live paper trading เปิดแล้ว (ดู CURRENT_STATE)_
+_อัปเดต 2026-11-29 · ✅ Silence analysis (SQL + หน้าเว็บ + 🔕) · รอ deploy Edge Functions_
+
+## ถัดไป
+1. deploy `poll health telegram paper` (🔕 + /status) → ทดสอบ `select private.invoke_fn('telegram','{"preview":true}')`
+2. Model v2 (silence-conditioned) คู่กับ v1 — ข้อ 4 a–f ตามสเปกของ user (29 พ.ย.): model_v1.ts / model_v2.ts, model_snapshots, agent 2x/3x × v1/v2, backtest `reports/model_v1_vs_v2_<date>.md`, scorecard · ห้ามเปลี่ยน default เป็น v2 เอง
 
 ## ติดตาม
 - ไม้ live แรก: ตลาด 48h 26–28 พ.ย. checkpoint 2x T−24.5h ≈ 27 พ.ย. 23:30 ICT → ดูข้อความ Telegram และแถวใน `paper_decisions`
