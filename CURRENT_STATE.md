@@ -96,6 +96,16 @@ GitHub Action ชม.ละครั้ง ─▶ data/hourly.json, news.json, l
 - Telegram 🔕 (poll, เช็กพร้อมรอบตลาด ~60 วินาที): ตลาดเหลือ < 6 ชม. และเงียบ ≥ 2 ชม. → `🔕 เงียบมา X ชม. · P(ไม่โพสต์อีกจนปิด) = Z% · ถ้าไม่มีโพสต์เพิ่ม ยอดจบ = N (bucket …)` · ส่งซ้ำเมื่อ Z เปลี่ยน ≥ 10pp (`state.silence_alerted` = {slug: {lp, z}}, รีเซ็ตเมื่อมีโพสต์ใหม่) · /status แสดงบรรทัดเดียวกันของตลาดที่ใกล้ปิดที่สุด
 - ✅ deploy poll/health/telegram/paper แล้ว (29 พ.ย.) · ทดสอบ /status preview: บรรทัด 🔕 แสดงถูกต้อง · ยังไม่เห็น 🔕 จริง (ต้องรอตลาดเหลือ < 6 ชม. + เงียบ ≥ 2 ชม.)
 
+### หน้าเว็บ: ประวัติ 3 วัน + What went wrong (`#history`) — 2026-11-29
+- แท็บ เมื่อวาน (default) / 2 วันก่อน / 3 วันก่อน / วันนี้ · วัน ICT 00:00–24:00 (กราฟต่อถึง 01:00 ให้เห็นการปิด 00:00)
+- ข้อมูล: posts 12 วัน (publishable key) · `state.history_markets` + `price_cache` (Edge Function `history`) · paper_decisions / paper_positions (live) · my_trades (Edge Function `trades`)
+- ตลาดของวัน = 48h / 7d ที่ T อยู่ใน (ds + 1 ชม., ds + 25 ชม.] · P โมเดล v1 ที่ T−7h / T−2.5h / T−30m คำนวณใน browser (`simAt` = `simulate` ที่ใช้ข้อมูลก่อน t, ไม่มี boost) · v2 = "—" จนกว่าจะมี model_snapshots
+- What went wrong (`histDay`): 📏 จบห่างขอบ ≤ 3 · 🤫 ช่วงเงียบ ≥ p75 ของช่วงเวลาเริ่ม (silence_stats.slots 90 วัน, n ≥ 30 ไม่งั้นใช้เปอร์เซ็นไทล์จาก surv ≥ 0.75) ที่เริ่มในวันนั้น หรือคร่อมเวลาปิด · ⚡ mid ขึ้น ≥ 25pp ใน 15 นาที แล้วกลับคืน ≥ 50% ใน 2 ชม. หรือ bucket แพ้ · 🔥 ≥ 5 โพสต์ใน 60 นาทีสุดท้าย · 🎯 ยอดจริงนอกช่วง 80% ที่ T−7h · 🧾 ซื้อ Yes ภายใน 2 ชม. หลังราคาพุ่ง / ขายก่อนปิดต่ำกว่า P โมเดล · 🧭 (ข้อมูลประกอบ) P v1 vs ราคา ของ bucket ที่ชนะ ที่ T−7h / T−2.5h
+- ทดสอบด้วย harness (ข้อมูลจริง, scratchpad): 28 พ.ย. ได้ ⚡ 90-114 40→69¢ (18:40–18:50, แพ้) · 🤫 18:47–23:28 4.7 ชม. · 🔥 6 โพสต์ · 📏 จบ 88 ห่างขอบ 90 อีก 2 · 27 พ.ย. ได้ 🤫 14:52–00:21 9.5 ชม. คร่อมเวลาปิด
+  - fidelity 5 นาทีเห็นยอดพุ่ง 69¢ (ราคารายนาทีขึ้นถึง 73¢ ตอน 18:48)
+- Edge Function `history` (cron `elon-history` ทุก 15 นาที): ตลาด 48h/7d ที่ปิดใน [now − 4.5 วัน, now + 30 ชม.] → `state.history_markets` · ราคา CLOB fidelity=5 ของ bucket ชนะ (หรือ bucket ตามยอดถ้ายังไม่ resolve) ± 2 ช่วง [T − 36 ชม., T] → price_cache แบบเติมต่อ · body `{"days":10}` ย้อนได้ถึง 10 วัน
+- Trade log: ตาราง `my_trades` (ไม่มีสิทธิ์ anon เลย) · Edge Function `trades` (list / add / delete) ตรวจรหัสกับ Vault `trades_secret` ผ่าน `trades_auth()` (ยาว ≥ 12 ตัว) · **owner ต้องตั้งรหัสเอง:** `select vault.create_secret('<รหัส>', 'trades_secret');` · รหัสเก็บใน localStorage `etxTradeKey`
+
 ### Health check (A)
 - ยอดไม่ตรงต้องเกิดซ้ำ 2 รอบติดกัน (10 นาที) ถึงจะนับเป็นปัญหา เพื่อกันกรณีโพสต์ที่เพิ่งเข้ามาฝั่งใดฝั่งหนึ่งก่อน
 - ถ้าระบบอยู่ในสถานะ down อยู่แล้ว health จะยังรันต่อแม้ไม่มีตลาดเหลือ < 4 ชม. เพื่อให้ส่ง ✅ ได้
@@ -115,8 +125,8 @@ GitHub Action ชม.ละครั้ง ─▶ data/hourly.json, news.json, l
 
 ## ไฟล์
 - `supabase/functions/_shared/common.ts`: helper ร่วม (state, telegram, markets, /status, ข้อความโมเดล, `silenceLine`) · `model.ts` โมเดล · `silence.ts` P(ไม่โพสต์จนปิด) · `paper.ts` · `slug.ts`
-- `supabase/functions/poll|health|telegram/index.ts`
-- `supabase/migrations/`: `…140000_init` (ตาราง/RLS/Realtime) · `…140100_cron` (Vault/cron poll) · `…160000_phase1` (price_cache, webhook secret, `private.invoke_fn`, cron health, cleanup 2 วัน) · `20261126090000_phase2` (`hourly_counts()`, paper_decisions, paper_positions) · `20261127120000_phase3` (cron paper) · `20261129120000_silence` (`silence_gaps`, `silence_stats`)
+- `supabase/functions/poll|health|telegram|paper|history|trades/index.ts`
+- `supabase/migrations/`: `…140000_init` (ตาราง/RLS/Realtime) · `…140100_cron` (Vault/cron poll) · `…160000_phase1` (price_cache, webhook secret, `private.invoke_fn`, cron health, cleanup 2 วัน) · `20261126090000_phase2` (`hourly_counts()`, paper_decisions, paper_positions) · `20261127120000_phase3` (cron paper) · `20261129120000_silence` (`silence_gaps`, `silence_stats`) · `20261129150000_history` (cron history, my_trades, trades_auth)
 - `template.html` → `python build.py` → `index.html` (build.py ดึง SNAP จาก index.html เดิม)
 
 ## วิธีเช็ก
@@ -149,7 +159,7 @@ $Q "select agent, market_slug, side, bucket, entry_price, exit_reason, pnl from 
 ## Deploy ซ้ำ
 ```bash
 git pull                                                     # มี bot commit ทุกชั่วโมง
-npx supabase functions deploy poll health telegram paper --use-api # (CLI จะขอ --yes ในโหมด agent)
+npx supabase functions deploy poll health telegram paper history trades --use-api # (CLI จะขอ --yes ในโหมด agent)
 npx supabase db push --remote                                # เมื่อมี migration ใหม่
 python build.py                                              # เมื่อแก้ template.html
 ```
@@ -167,6 +177,7 @@ for f in .cache/backtest/sql/*.sql; do npx supabase db query --remote --yes -f "
 
 ## ค้าง / ถัดไป
 - ข้อ D (latency) ยังไม่เห็นข้อความจริงจาก poll ตัวใหม่ เพราะยังไม่มีโพสต์ใหม่ขณะที่ตลาดเหลือ < 6 ชม. → เช็กที่ข้อความ ⏱/🔔 ถัดไป
+- deploy #history: `npx supabase db push --remote` (migration history) + `functions deploy history trades` → `select private.invoke_fn('history')`
 - ดูข้อความ 🔕 จริงครั้งแรก (ตลาด 48h 28–30 พ.ย. ปิด 1 ธ.ค. 00:00 ICT)
 - เฟส 3 paper trading live / Model v2 → รายละเอียดใน [NEXT_TASKS.md](NEXT_TASKS.md)
 - ✅ GitHub Action `hourly-data` รันตาม schedule แล้ว (มี commit `data: hourly update` 25–27 พ.ย.)

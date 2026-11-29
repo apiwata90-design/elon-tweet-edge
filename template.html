@@ -75,7 +75,7 @@ html{scroll-padding-top:56px}
     <button id="btnNow">อัปเดตเดี๋ยวนี้</button>
     <button id="btnAlert" aria-pressed="false" title="แจ้งเตือนในเบราว์เซอร์ + เสียง เมื่อมีโพสต์ใหม่ (ต้องเปิดหน้านี้ค้างไว้)">🔔 แจ้งเตือน: ปิด</button></div>
 </header>
-<nav class="nav scroll" aria-label="sections"><a href="#now">ตลาดตอนนี้</a><a href="#avg">ค่าเฉลี่ย</a><a href="#time">ช่วงเวลา</a><a href="#anom">วันผิดปกติ</a><a href="#events">อีเวนต์</a><a href="#posts">วันนี้ / โพสต์</a><a href="#silCard">ช่วงเงียบ</a><a href="#paper">Paper trading</a><a href="#method">วิธีคิด</a></nav>
+<nav class="nav scroll" aria-label="sections"><a href="#now">ตลาดตอนนี้</a><a href="#avg">ค่าเฉลี่ย</a><a href="#time">ช่วงเวลา</a><a href="#anom">วันผิดปกติ</a><a href="#events">อีเวนต์</a><a href="#posts">วันนี้ / โพสต์</a><a href="#silCard">ช่วงเงียบ</a><a href="#history">ประวัติ 3 วัน</a><a href="#paper">Paper trading</a><a href="#method">วิธีคิด</a></nav>
 
 <section class="band" id="now">
   <div class="tabs" id="tabs" role="group" aria-label="เลือกตลาด"></div>
@@ -156,6 +156,35 @@ html{scroll-padding-top:56px}
   <div class="card feed" id="feed"></div>
 </section>
 
+<section class="band" id="history">
+  <h2 id="histTitle">ประวัติ 3 วัน + What went wrong</h2>
+  <p class="mut sm">วันตามเวลาไทย 00:00–24:00 ICT (กราฟต่อถึง 01:00 เพื่อให้เห็นการปิดตลาดตอนเที่ยงคืน) · โพสต์จากตาราง posts · ราคา = CLOB prices-history ทุก 5 นาที (แคชใน price_cache ทุก 15 นาที) · P โมเดล v1 คำนวณย้อนหลังด้วยข้อมูลก่อนเวลานั้นเท่านั้น · v2 จะแสดงเมื่อมี model_snapshots</p>
+  <div class="tabs" id="histTabs" role="group" aria-label="เลือกวัน"></div>
+  <div class="card" style="margin-top:12px"><h3 id="histTlTitle">Timeline</h3><div class="fig s" id="figHistTl" style="min-height:160px"><svg></svg></div>
+    <p class="sm mut">ขีด = โพสต์ · แถบส้มอ่อน = เงียบ ≥ 2.5 ชม. (ความยาว · เปอร์เซ็นไทล์เทียบช่วงเงียบที่เริ่มในช่วง 3 ชม. เดียวกัน) · เส้นส้ม = ปิดตลาด · เส้นประ = checkpoint T−7h, T−2.5h · ▲ ซื้อ / ▼ ขาย = เทรดของฉัน</p></div>
+  <div id="histPx"></div>
+  <div class="grid2" style="margin-top:16px">
+    <div><h3>What went wrong</h3><div id="histWrong" class="card"></div></div>
+    <div><h3>สรุปวัน</h3><div class="read" id="histRead" style="margin-top:0"></div><div class="scroll"><table id="tblHistSlot" style="min-width:340px"></table></div></div>
+  </div>
+  <h3>ตลาดที่ปิดในวันนั้น</h3><div id="histMk"></div>
+  <details class="card" id="tradeBox" style="margin-top:16px"><summary><b>บันทึกเทรดของฉัน</b>&nbsp;<span class="mut sm">(ไม่บังคับ · บันทึกผ่าน Edge Function ที่ต้องใช้รหัส)</span></summary>
+    <div class="ctrl">
+      <label>รหัส (trades_secret)<input type="password" id="trKey" autocomplete="off"></label>
+      <label>เวลา (ICT)<input type="datetime-local" id="trTs"></label>
+      <label>ตลาด<select id="trMk"></select></label>
+      <label>bucket<select id="trB"></select></label>
+      <label>ฝั่ง<select id="trSide"><option value="yes">Yes</option><option value="no">No</option></select></label>
+      <label>ซื้อ/ขาย<select id="trAct"><option value="buy">ซื้อ</option><option value="sell">ขาย</option></select></label>
+      <label>ราคา (¢)<input type="number" id="trPx" min="0.1" max="99.9" step="0.1"></label>
+      <label>จำนวน (หุ้น)<input type="number" id="trSh" min="0" step="1"></label>
+      <button id="trSave">บันทึก</button>
+    </div>
+    <p class="sm mut" id="trMsg">รหัสเก็บไว้ในเบราว์เซอร์นี้เท่านั้น · ตาราง my_trades อ่าน/เขียนได้ผ่าน Edge Function "trades" เท่านั้น</p>
+    <div class="scroll"><table id="tblTrades" style="min-width:520px"></table></div>
+  </details>
+</section>
+
 <section class="band" id="paper">
   <h2>Paper trading</h2>
   <p class="mut sm">agent จำลองซื้อ-ขาย $10/ไม้ ไม่ใช่เงินจริง · 2x ตัดสินใจที่ T−24.5h, T−17.5h · 3x ที่ T−16h, T−7h, T−2.5h (T = เวลาปิดตลาด) · เข้าเมื่อ edge ≥ +5pp หลังหัก fee, ราคา 5–95¢ · avg7d = ซื้อ Yes ตอนเปิดตลาดตามค่าเฉลี่ย 7 วัน · Live ใช้ bid/ask จริงจาก Polymarket</p>
@@ -233,7 +262,7 @@ function bars(id,vals,labels,o={}){const{s,W,H}=svgBox(id);if(!W)return;const pl
     const step=W<520?Math.ceil(vals.length/8):Math.ceil(vals.length/24);if(i%step===0)g+=T(x+w/2,H-6,labels[i])});s.innerHTML=g}
 const ro=new ResizeObserver(()=>drawAll());
 let cache={};
-function drawAll(){drawPaper();drawSilMon();if(!cache.h)return;drawScale();drawTime();drawDay();drawMon();drawToday()}
+function drawAll(){drawPaper();drawSilMon();drawHist();if(!cache.h)return;drawScale();drawTime();drawDay();drawMon();drawToday()}
 
 /* ---------- market readout ---------- */
 function curMarket(){return S.tr[S.sel]}
@@ -445,6 +474,149 @@ function renderSilence(){const st=SIL.st,el=$('#silRead');
   drawSilMon()}
 function drawSilMon(){const st=SIL.st;if(!st?.monthly8)return;const a=st.monthly8,dim=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).getUTCDate();
   bars('#figSilMon',a.map(x=>x.n),a.map(x=>x.m.slice(2).replace('-','/')),{col:i=>a[i].days<dim(a[i].m)?'var(--mut)':'var(--ink)'})}
+/* ---------- ประวัติ 3 วัน + What went wrong (#history) ----------
+   ข้อมูล: posts 12 วัน · state.history_markets + price_cache (Edge Function "history" ทุก 15 นาที) · paper_* live · my_trades (Edge Function "trades") */
+const HIST={off:1,posts:null,mk:[],prices:{},dec:[],pos:[],trades:[],err:null,busy:false,v:null};
+const HOFF=[[1,'เมื่อวาน'],[2,'2 วันก่อน'],[3,'3 วันก่อน'],[0,'วันนี้']];
+const HCP=[['T−7h',7*HR],['T−2.5h',2.5*HR],['T−30m',.5*HR]];
+const HCOL=['var(--good)','var(--acc)','#3b82f6','#a855f7','var(--mut)'];
+const pp=x=>{const r=Math.round(x*100);return`${r>0?'+':r<0?'−':'±'}${Math.abs(r)}pp`};
+async function sbRows(path){const out=[];for(let off=0;;off+=1000){const r=await fetch(`${SB_URL}/rest/v1/${path}&limit=1000&offset=${off}`,{headers:{apikey:SB_KEY}});
+  if(!r.ok)throw Error('HTTP '+r.status+' '+path.split('?')[0]);const j=await r.json();out.push(...j);if(j.length<1000)break}return out}
+async function loadHist(){if(HIST.busy)return;HIST.busy=true;try{const from=new Date(NOW()-12*DAY).toISOString();
+  const[ps,st]=await Promise.all([sbRows(`posts?select=created_at&created_at=gte.${from}&order=created_at.asc`),sbRows('state?select=value&key=eq.history_markets')]);
+  HIST.posts=ps.map(p=>Date.parse(p.created_at)).sort((a,b)=>a-b);HIST.mk=st[0]?.value?.markets||[];
+  const inl=encodeURIComponent(`in.(${HIST.mk.map(m=>`"${m.slug}"`).join(',')})`);
+  if(HIST.mk.length)[HIST.dec,HIST.pos]=await Promise.all([sbRows(`paper_decisions?select=ts,agent,market_slug,action,side,bucket,price,p_model,edge,reason&mode=eq.live&market_slug=${inl}&order=ts.asc`),
+    sbRows(`paper_positions?select=agent,market_slug,side,bucket,entry_ts,entry_price,shares,exit_ts,exit_price,exit_reason,pnl&mode=eq.live&market_slug=${inl}&order=entry_ts.asc`)]);
+  HIST.err=null;await loadTrades(true)}catch(e){HIST.err=String(e)}HIST.busy=false;renderHist()}
+async function histPrices(slugs){for(const s of slugs){if(HIST.prices[s])continue;const rows=await sbRows(`price_cache?select=bucket,ts,p&market_slug=eq.${encodeURIComponent(s)}&order=ts.asc`);
+  const by={};for(const r of rows)(by[r.bucket]??=[]).push([Date.parse(r.ts),+r.p]);HIST.prices[s]=by}}
+const hlb=x=>{const a=HIST.posts;let l=0,h=a.length;while(l<h){const m=(l+h)>>1;if(a[m]<x)l=m+1;else h=m}return l};
+const hcnt=(a,b)=>Math.max(0,hlb(b)-hlb(a));
+const pxAt=(pts,t)=>{let v=null;for(const p of pts||[]){if(p[0]<=t)v=p[1];else break}return v};
+/* โมเดล v1 ณ เวลา t (เหมือน simulate() แต่ใช้ข้อมูลก่อน t เท่านั้น ไม่มี boost อีเวนต์) */
+function simAt(m,t,cur,N=20000){const R=cache.R,from=Math.max(t,m.s),rem=(m.e-from)/HR;if(rem<=0)return Int32Array.of(cur);
+  const kmin=Math.ceil((m.e-t)/DAY),an=[];for(let k=kmin;k<kmin+60;k++)an.push(R(from-k*DAY,m.e-k*DAY));
+  const l7=R(t-7*DAY,t)/7,l60=R(t-60*DAY,t)/60,L=1+S.set.w*((l60?l7/l60:1)-1),x=new Int32Array(N);
+  for(let i=0;i<N;i++)x[i]=cur+pois(Math.max(0,an[(Math.random()*an.length)|0]*L));return x}
+const pIn=(x,b)=>{let c=0;for(let i=0;i<x.length;i++)if(x[i]>=b.lo&&x[i]<=b.hi)c++;return c/x.length};
+/* เปอร์เซ็นไทล์ของช่วงเงียบ h ชม. เทียบช่วงเงียบ ≥ 1 ชม. ที่เริ่มในช่วง 3 ชม. เดียวกัน (silence_stats.surv) */
+function silPct(h,t){const st=SIL.st;if(!st)return null;const k=String(slotOfT(t));for(const[w,key]of[['90',k],['365',k],['90','all']]){const a=st.surv?.[w]?.[key],n=survAt(a,1,st.surv_step_min,st.surv_cap_h);
+  if(n>=30)return Math.max(0,1-survAt(a,h,st.surv_step_min,st.surv_cap_h)/n)}return null}
+const silP75=t=>{const r=(SIL.st?.slots?.['90']||[]).find(x=>x.slot===slotOfT(t));return r&&r.n>=30?r.p75:null};
+const pcTxt=p=>p==null?'':` · p${Math.min(99,Math.round(p*100))}`;
+/* ราคาพุ่ง: mid ขึ้น ≥ 25pp ภายใน 15 นาที · flag เมื่อกลับคืน ≥ 50% ภายใน 2 ชม. หรือ bucket นั้นแพ้ */
+function findSpikes(pts,won,close){const ev=[];
+  for(let j=0;j<pts.length;j++){const[tj,pj]=pts[j];let mi=-1;for(let k=j-1;k>=0&&tj-pts[k][0]<=15*6e4;k--)if(mi<0||pts[k][1]<pts[mi][1])mi=k;
+    if(mi<0||pj-pts[mi][1]<.25)continue;const e=ev[ev.length-1];
+    if(e&&pts[mi][0]<=e.tp+15*6e4){if(pj>e.peak){e.peak=pj;e.tp=tj}continue}ev.push({t0:pts[mi][0],before:pts[mi][1],tp:tj,peak:pj})}
+  for(const e of ev){for(const[t,p]of pts)if(t>e.tp&&t<=e.tp+30*6e4&&p>e.peak){e.peak=p;e.tp=t}
+    const aft=pts.filter(([t])=>t>e.tp&&t<=e.tp+2*HR),lo=aft.length?Math.min(...aft.map(x=>x[1])):null;
+    e.after=pxAt(pts,Math.min(e.tp+2*HR,close));e.low=lo;e.revert=lo!=null&&e.peak-lo>=.5*(e.peak-e.before);e.lost=!won;e.flag=e.revert||e.lost}
+  return ev}
+function histDay(off){const now=NOW(),ds=dayStartICT(now)-off*DAY,de=ds+DAY,wEnd=Math.min(de+HR,now),R=cache.R,P=HIST.posts;
+  const posts=P.filter(t=>t>=ds&&t<de+HR&&t<=now),rules=[],info=[];
+  /* ช่วงเงียบ ≥ 2.5 ชม. ที่ทับช่วงที่แสดง (+ ช่วงเงียบที่ยังไม่จบ) */
+  const gaps=[];for(let i=1;i<=P.length;i++){const s=P[i-1],e=i<P.length?P[i]:now,open=i===P.length;if(e<=ds||s>=wEnd||e-s<2.5*HR||s>now)continue;
+    const h=(e-s)/HR;gaps.push({s,e,h,open,pc:silPct(h,s),p75:silP75(s)})}
+  const mks=HIST.mk.filter(m=>m.T>ds+HR&&m.T<=de+HR).map(m=>{const closed=m.T<=now,f=m.final??hcnt(m.s,Math.min(m.T,now)),W=m.win!=null?m.buckets[m.win]:null,px=HIST.prices[m.slug]||{};
+    const up=W&&W.hi<1e9?W.hi+1-f:null,down=W&&W.lo>0?f-W.lo+1:null,nb=W?m.buckets[m.win+1]:null;
+    const cps=HCP.map(([lab,d])=>{const t=m.T-d;if(t>now)return{lab,t};const cur=hcnt(m.s,t),x=simAt(m,t,cur),cb=m.buckets.find(b=>cur>=b.lo&&cur<=b.hi);
+      const xs=Array.from(x.subarray(0,5000));return{lab,t,cur,cb,pv1:W?pIn(x,W):null,px:W?pxAt(px[W.t],t):null,lo:quant(xs,.1),hi:quant(xs,.9)}});
+    const shown=m.buckets.map((b,i)=>({b,i,pts:(px[b.t]||[]).filter(p=>p[0]>=m.T-36*HR&&p[0]<=m.T)})).filter(o=>o.pts.length&&(m.win==null||Math.abs(o.i-m.win)<=1||Math.max(...o.pts.map(p=>p[1]))>=.05));
+    const sp=[];for(const o of shown)for(const e of findSpikes(o.pts,o.i===m.win,m.T))if(e.tp>=ds&&e.tp<wEnd){e.b=o.b;const cur=hcnt(m.s,e.tp);e.cur=cur;e.pm=pIn(simAt(m,e.tp,cur,8000),o.b);sp.push(e)}
+    return{m,closed,f,W,up,down,nb,cps,shown,sp,late:closed?hcnt(m.T-HR,m.T):null,dec:HIST.dec.filter(d=>d.market_slug===m.slug),pos:HIST.pos.filter(p=>p.market_slug===m.slug),
+      tr:HIST.trades.filter(t=>t.market_slug===m.slug)}});
+  /* กฎ What went wrong */
+  for(const g of gaps){const cross=mks.filter(o=>g.s<o.m.T&&g.e>o.m.T),abn=g.p75!=null?g.h>=g.p75:g.pc!=null&&g.pc>=.75;
+    if((abn&&g.s>=ds)||cross.length)rules.push({t:g.s,k:'silence',txt:`🤫 เงียบ ${hhmm(g.s)}–${g.open?'ตอนนี้':hhmm(g.e)} (${g.h.toFixed(1)} ชม.${pcTxt(g.pc)})`+(abn&&g.p75!=null?` ≥ p75 ของช่วงที่เริ่ม ${slotLab(slotOfT(g.s))} (${g.p75.toFixed(1)} ชม.)`:abn?' นานผิดปกติ':'')+
+      (cross.length?` · คร่อมเวลาปิด ${cross.map(o=>esc(shortTitle(o.m.title))).join(', ')} (${hhmm(cross[0].m.T)})`:'')})}
+  for(const o of mks){const nm=esc(shortTitle(o.m.title));
+    if(o.closed&&o.W){if(o.up!=null&&o.up<=3)rules.push({t:o.m.T,k:'edge',txt:`📏 ${nm}: จบที่ ${o.f} ห่างขอบ ${o.W.hi+1} อีก ${o.up} โพสต์ (ต้องได้อีก ${o.up} ถึง ${o.nb?esc(o.nb.t):'bucket ถัดไป'})`});
+      if(o.down!=null&&o.down<=3)rules.push({t:o.m.T,k:'edge',txt:`📏 ${nm}: จบที่ ${o.f} เพิ่งข้ามขอบล่าง ${o.W.lo} มา ${o.down} โพสต์ (ขาดอีก ${o.down} จะตกไป bucket ก่อนหน้า)`})}
+    for(const e of o.sp)if(e.flag)rules.push({t:e.t0,k:'spike',txt:`⚡ ${nm} · <b>${esc(e.b.t)}</b> พุ่ง ${c(e.before)} → ${c(e.peak)} (${hhmm(e.t0)}–${hhmm(e.tp)}) · 2 ชม. ต่อมา ${c(e.after)}`+
+      `${e.revert?' (กลับคืน ≥ 50%)':''}${e.lost?' · bucket นี้แพ้':''} · ตอนนั้นยอด ${e.cur} · P โมเดล v1 ${pct(e.pm)}`});
+    if(o.late!=null&&o.late>=5)rules.push({t:o.m.T-HR,k:'late',txt:`🔥 ${nm}: โพสต์ถี่ช่วงท้าย ${o.late} โพสต์ใน 60 นาทีสุดท้าย (${hhmm(o.m.T-HR)}–${hhmm(o.m.T)})`});
+    const c7=o.cps[0];if(o.closed&&c7.cur!=null&&(o.f<c7.lo||o.f>c7.hi))rules.push({t:c7.t,k:'fc',txt:`🎯 ${nm}: ยอดจริง ${o.f} อยู่นอกช่วง 80% ที่ T−7h (${Math.round(c7.lo)}–${Math.round(c7.hi)}, ตอนนั้นยอด ${c7.cur})`});
+    if(o.W)for(const cp of o.cps.slice(0,2))if(cp.pv1!=null&&cp.px!=null){const d=cp.pv1-cp.px;info.push({t:cp.t,txt:`🧭 ${nm} ${cp.lab} (${hhmm(cp.t)}) · bucket ที่ชนะ ${esc(o.W.t)}: โมเดล v1 ${pct(cp.pv1)} vs ตลาด ${c(cp.px)} → ${Math.abs(d)<.02?'พอๆ กัน':d>0?'โมเดลแม่นกว่า':'ตลาดแม่นกว่า'} (${pp(d)})${o.closed?'':' · ยังไม่ปิด'}`})}
+    for(const tr of o.tr){const t=Date.parse(tr.ts),b=o.m.buckets.find(x=>x.t===tr.bucket);if(!b)continue;
+      if(tr.action==='buy'&&tr.side==='yes'){const e=o.sp.find(e=>e.b.t===b.t&&t>=e.t0&&t<=e.tp+2*HR);if(e)rules.push({t,k:'mybuy',txt:`🧾 ซื้อ Yes ${esc(b.t)} ${hhmm(t)} ที่ ${c(+tr.price)} หลังราคาพุ่ง ${c(e.before)} → ${c(e.peak)} (${hhmm(e.t0)}–${hhmm(e.tp)})`})}
+      if(tr.action==='sell'&&t<o.m.T){const x=simAt(o.m,t,hcnt(o.m.s,t),8000),pb=pIn(x,b),ps=tr.side==='yes'?pb:1-pb;
+        if(+tr.price<ps)rules.push({t,k:'mysell',txt:`🧾 ขาย ${tr.side==='yes'?'Yes':'No'} ${esc(b.t)} ${hhmm(t)} ที่ ${c(+tr.price)} ต่ำกว่า P โมเดล v1 ${pct(ps)} (${pp(+tr.price-ps)})`})}}}
+  rules.sort((a,b)=>a.t-b.t);info.sort((a,b)=>a.t-b.t);
+  /* สรุปวัน */
+  const total=hcnt(ds,Math.min(de,now)),fc=ANCH.map(hh=>{const t=ds+hh*HR;return{hh,f:now>=t?fcDay(R,ds,t):null}});
+  const slots=[];for(let i=0;i<8;i++){const a=ds+i*SLOT,b=a+SLOT;let typ=0;for(let k=1;k<=60;k++)typ+=R(a-k*DAY,b-k*DAY);slots.push({i,n:now>=a?hcnt(a,Math.min(b,now)):null,typ:typ/60,part:now<b})}
+  let lg=null;{const a=P.filter(t=>t<de);let prev=null;for(const t of [...a.filter(t=>t<ds).slice(-1),...a.filter(t=>t>=ds),Math.min(de,now)]){if(prev!=null){const h=(Math.min(t,de)-Math.max(prev,ds))/HR,nx=P[hlb(prev)+1]??now;if(!lg||h>lg.h)lg={h,s:prev,e:Math.min(nx,now),full:(Math.min(nx,now)-prev)/HR}}prev=t}}
+  if(lg)lg.pc=silPct(lg.full,lg.s);
+  return{off,ds,de,wEnd,now,posts,gaps,mks,rules,info,total,fc,slots,lg,done:now>=de}}
+async function renderHist(){$('#histTabs').innerHTML=HOFF.map(([o,l])=>`<button aria-pressed="${HIST.off===o}" data-o="${o}">${l}</button>`).join('');
+  if(!HIST.posts||!cache.R){$('#histWrong').innerHTML=`<p class="mut">${HIST.err?'โหลดไม่ได้: '+esc(HIST.err):'กำลังโหลด…'}</p>`;return}
+  const ds0=dayStartICT(NOW())-HIST.off*DAY;try{await histPrices(HIST.mk.filter(m=>m.T>ds0+HR&&m.T<=ds0+DAY+HR).map(m=>m.slug))}catch(e){HIST.err=String(e)}
+  const v=histDay(HIST.off);HIST.v=v;const dstr=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',weekday:'short',day:'numeric',month:'short'}).format(new Date(v.ds+HR));
+  $('#histTitle').textContent=`ประวัติ ${dstr}: ${v.total} โพสต์ · ${v.rules.length?v.rules.length+' เรื่องที่ควรดู':'ไม่มีอะไรผิดปกติ'}`;
+  $('#histTlTitle').textContent=`Timeline ${dstr} (ICT) · ${v.posts.length} โพสต์`+(v.done?'':' · ยังไม่จบวัน');
+  $('#histWrong').innerHTML=(v.rules.length?'<ul style="margin:0;padding-left:18px">'+v.rules.map(r=>`<li style="margin:4px 0">${r.txt}</li>`).join('')+'</ul>':'<p>✅ ไม่มีอะไรผิดปกติ ผลอยู่ในช่วงที่คาด</p>')+
+    (v.info.length?'<p class="sm mut" style="margin-top:10px">ใครแม่นกว่า (P ของ bucket ที่ชนะ ยิ่งสูงยิ่งแม่น)</p><ul class="sm" style="margin:0;padding-left:18px">'+v.info.map(r=>`<li>${r.txt}</li>`).join('')+'</ul>':'')+
+    (HIST.err?`<p class="sm mut">⚠ ${esc(HIST.err)}</p>`:'');
+  const fcCell=a=>{if(!a.f)return[`คาดการณ์ (ตั้ง ${a.hh}:00 น.)`,'—','ยังไม่ถึงเวลา'];const d=v.total-a.f.mean,inR=v.total>=a.f.lo&&v.total<=a.f.hi;
+    return[`คาดการณ์ (ตั้ง ${a.hh}:00 น.)`,`${Math.round(a.f.mean)}`,v.done?`จริง ${v.total} · คลาด ${d>0?'+':''}${Math.round(d)} · ช่วง 80% ${Math.round(a.f.lo)}–${Math.round(a.f.hi)} ${inR?'✓ อยู่ในช่วง':'✗ นอกช่วง'}`:`ช่วง 80% ${Math.round(a.f.lo)}–${Math.round(a.f.hi)}`,!inR&&v.done]};
+  $('#histRead').innerHTML=[['ยอดรวมทั้งวัน',`${v.total}`,v.done?'00:00–24:00 ICT':`ถึง ${hhmm(v.now)} น.`],...v.fc.map(fcCell),
+    ['เงียบยาวสุดในวัน',v.lg?v.lg.h.toFixed(1)+' ชม.':'—',v.lg?`${hhmm(v.lg.s)}–${hhmm(v.lg.e)}${v.lg.full>v.lg.h+.05?` (ทั้งช่วง ${v.lg.full.toFixed(1)} ชม.)`:''}${pcTxt(v.lg.pc)}`:'']]
+    .map(([a,b,cc,hot])=>`<div class="${hot?'hot':''}"><span>${a}</span><b>${b}</b><span>${cc}</span></div>`).join('');
+  $('#tblHistSlot').innerHTML='<thead><tr><th>ช่วง</th><th class="n">โพสต์</th><th class="n">ปกติ (60 วัน)</th><th class="n">เทียบ</th></tr></thead><tbody>'+v.slots.map(r=>{const d=r.n!=null&&!r.part&&r.typ>0?r.n/r.typ:null;
+    return`<tr><td class="num">${String(r.i*3).padStart(2,'0')}–${String(r.i*3+3).padStart(2,'0')} น.${r.part&&r.n!=null?' ●':''}</td><td class="n"><b>${r.n??'—'}</b></td><td class="n">${r.typ.toFixed(1)}</td><td class="n ${d!=null&&(d>=1.3||d<=.6)?'pos':''}">${d!=null?d.toFixed(2)+'×':''}</td></tr>`}).join('')+'</tbody>';
+  $('#histPx').innerHTML=v.mks.map((o,i)=>`<div class="card" style="margin-top:12px"><h3>ราคา · ${esc(shortTitle(o.m.title))} <span class="mut sm">(${o.m.type} · ปิด ${fICT.format(new Date(o.m.T))})</span></h3><div class="fig" id="figHistPx${i}" style="min-height:260px"><svg></svg></div>
+    <p class="sm mut">${o.shown.map((s,k)=>`<span style="color:${HCOL[k%HCOL.length]}">━</span> ${esc(s.b.t)}${s.i===o.m.win?' (ชนะ)':''}`).join(' · ')||'ยังไม่มีราคาในแคช (Edge Function "history" แคชทุก 15 นาที)'} · ● = ยอดสะสมของตลาด (แกนขวา) · เส้นประ = ขอบ bucket</p></div>`).join('');
+  $('#histMk').innerHTML=v.mks.length?v.mks.map(histMkCard).join(''):'<p class="mut">ไม่มีตลาด 48h / 7 วันที่ปิดในวันนี้</p>';
+  drawHist();renderTradeForm()}
+function histMkCard(o){const m=o.m,W=o.W,ag=[...new Set([...o.dec.map(d=>d.agent),...o.pos.map(p=>p.agent)])];
+  const head=`<b>${esc(shortTitle(m.title))}</b> <span class="mut sm">${m.type} · ปิด ${fICT.format(new Date(m.T))}</span><br>`+(o.closed?`ยอดจบ <b>${o.f}</b> · bucket ที่ชนะ <b>${W?esc(W.t):'—'}</b>${m.resolved?'':' <span class="mut sm">(ยังไม่ resolve – ตามยอดนับ)</span>'}`+
+    (W?` · ห่างขอบบน ${o.up??'—'} · ขอบล่าง ${o.down??'—'} โพสต์`:''):`ยังไม่ปิด · ยอดตอนนี้ ${o.f}`);
+  const cp='<table style="margin-top:8px"><thead><tr><th>checkpoint</th><th>เวลา</th><th class="n">ยอด</th><th>bucket ตอนนั้น</th><th class="n">ราคา bucket ชนะ</th><th class="n">P v1</th><th class="n">P v2</th><th class="n">ช่วง 80% (v1)</th></tr></thead><tbody>'+
+    o.cps.map(p=>`<tr><td>${p.lab}</td><td class="num">${hhmm(p.t)}</td>`+(p.cur==null?'<td class="n mut" colspan="6">ยังไม่ถึงเวลา</td>':`<td class="n">${p.cur}</td><td>${p.cb?esc(p.cb.t):'—'}</td><td class="n">${c(p.px)}</td><td class="n"><b>${p.pv1!=null?pct(p.pv1):'—'}</b></td><td class="n mut">—</td><td class="n">${Math.round(p.lo)}–${Math.round(p.hi)}</td>`)+'</tr>').join('')+'</tbody></table>';
+  const paper=ag.length?'<table style="margin-top:8px"><thead><tr><th>agent</th><th>การตัดสินใจ</th><th>ผล</th></tr></thead><tbody>'+ag.map(a=>{const ds=o.dec.filter(d=>d.agent===a&&d.action!=='hold'),ps=o.pos.filter(p=>p.agent===a);
+    return`<tr><td><b>${esc(a)}</b></td><td class="sm">${ds.map(d=>`${hhmm(Date.parse(d.ts))} ${d.action==='buy'?'ซื้อ':d.action==='sell'?'ขาย':d.action==='skip'?'ข้าม':esc(d.action)}${d.side?' '+(d.side==='yes'?'Yes':'No'):''}${d.bucket?' '+esc(d.bucket):''}${d.price!=null?' @'+c(+d.price):''}${d.edge!=null?' (edge '+pp(+d.edge)+')':''}${d.action==='skip'&&d.reason?' <span class="mut">'+esc(String(d.reason).slice(0,60))+'</span>':''}`).join('<br>')||'—'}</td>`+
+      `<td class="sm">${ps.map(p=>`${p.side==='yes'?'Yes':'No'} ${esc(p.bucket)} @${c(+p.entry_price)} → ${p.exit_ts?`${esc(p.exit_reason||'')} <b class="${+p.pnl>0?'pos':''}">${usd(+p.pnl)}</b>`:'ถืออยู่'}`).join('<br>')||'—'}</td></tr>`}).join('')+'</tbody></table>':'<p class="sm mut">ไม่มีการตัดสินใจของ paper agents ในตลาดนี้</p>';
+  return`<div class="card" style="margin-top:12px">${head}<div class="scroll">${cp}</div><div class="scroll">${paper}</div></div>`}
+function drawHist(){const v=HIST.v;if(!v)return;{const{s,W,H}=svgBox('#figHistTl');if(W){const pl=10,pr=10,x=t=>pl+(W-pl-pr)*(t-v.ds)/(25*HR),y0=46,y1=H-22;let g='';
+  for(let h=0;h<=25;h+=3)g+=`<line x1="${x(v.ds+h*HR)}" x2="${x(v.ds+h*HR)}" y1="${y0-8}" y2="${y1}" stroke="var(--line)"/>`+T(x(v.ds+h*HR),H-6,String(h%24).padStart(2,'0')+':00',h===0?'start':h>=24?'end':'middle');
+  for(const gp of v.gaps){const a=x(Math.max(gp.s,v.ds)),b=x(Math.min(gp.e,v.ds+25*HR));g+=`<rect x="${a}" y="${y0}" width="${Math.max(1,b-a)}" height="${y1-y0}" fill="var(--accs)"><title>เงียบ ${gp.h.toFixed(1)} ชม.</title></rect>`+T((a+b)/2,y0+14,`${gp.h.toFixed(1)} ชม.${pcTxt(gp.pc)}`,'middle','var(--ink)',11)}
+  for(const t of v.posts)g+=`<line x1="${x(t)}" x2="${x(t)}" y1="${y1-26}" y2="${y1}" stroke="var(--ink)" stroke-width="1.2"/>`;
+  v.mks.forEach((o,i)=>{const yy=12+i*13;g+=`<line x1="${x(o.m.T)}" x2="${x(o.m.T)}" y1="${yy}" y2="${y1}" stroke="var(--acc)" stroke-width="2"/>`+T(x(o.m.T)-4,yy+4,'ปิด '+shortTitle(o.m.title),'end','var(--acc)',11);
+    for(const[lab,d]of HCP.slice(0,2)){const t=o.m.T-d;if(t>=v.ds)g+=`<line x1="${x(t)}" x2="${x(t)}" y1="${yy}" y2="${y1}" stroke="var(--mut)" stroke-dasharray="4 3"/>`+T(x(t)+3,yy+4,lab,'start','var(--mut)',10)}
+    for(const tr of o.tr){const t=Date.parse(tr.ts),buy=tr.action==='buy',yy2=buy?y1-30:y1-30;g+=`<text x="${x(t)}" y="${yy2}" text-anchor="middle" font-size="13" fill="${buy?'var(--good)':'var(--acc)'}">${buy?'▲':'▼'}<title>${buy?'ซื้อ':'ขาย'} ${tr.side} ${esc(tr.bucket)} @${c(+tr.price)} ${hhmm(t)}</title></text>`}});
+  if(!v.done)g+=`<line x1="${x(v.now)}" x2="${x(v.now)}" y1="${y0}" y2="${y1}" stroke="var(--acc)" stroke-dasharray="2 2"/>`;s.innerHTML=g}}
+  v.mks.forEach((o,i)=>{const{s,W,H}=svgBox('#figHistPx'+i);if(!W)return;const pl=40,pr=46,pt=10,pb=22,t0=v.ds,t1=v.ds+25*HR,x=t=>pl+(W-pl-pr)*(t-t0)/(t1-t0),yp=p=>pt+(H-pt-pb)*(1-p);let g='';
+    const c0=hcnt(o.m.s,t0),cE=Math.max(c0+1,hcnt(o.m.s,Math.min(t1,v.now)),o.f),edges=[...new Set(o.shown.flatMap(sh=>[sh.b.lo,sh.b.hi<1e9?sh.b.hi+1:null]).filter(e=>e!=null))];
+    const lo=Math.min(c0,...edges.filter(e=>e>=c0-25)),hi=Math.max(cE,...edges.filter(e=>e<=cE+25)),yc=n=>pt+(H-pt-pb)*(1-(n-lo)/((hi-lo)||1));
+    for(let k=0;k<=4;k++){const p=k/4;g+=`<line x1="${pl}" x2="${W-pr}" y1="${yp(p)}" y2="${yp(p)}" stroke="var(--line)"/>`+T(pl-4,yp(p)+4,Math.round(p*100)+'¢','end')}
+    for(let h=0;h<=25;h+=3)g+=T(x(t0+h*HR),H-6,String(h%24).padStart(2,'0'),'middle');
+    for(const e of edges)if(e>=lo&&e<=hi)g+=`<line x1="${pl}" x2="${W-pr}" y1="${yc(e)}" y2="${yc(e)}" stroke="var(--mut)" stroke-dasharray="2 4" opacity=".8"/>`+T(W-pr+4,yc(e)+4,String(e),'start','var(--mut)',10);
+    g+=`<line x1="${x(o.m.T)}" x2="${x(o.m.T)}" y1="${pt}" y2="${H-pb}" stroke="var(--acc)" stroke-width="1.5"/>`;
+    for(const[,d]of HCP.slice(0,2))g+=`<line x1="${x(o.m.T-d)}" x2="${x(o.m.T-d)}" y1="${pt}" y2="${H-pb}" stroke="var(--mut)" stroke-dasharray="4 3"/>`;
+    o.shown.forEach((sh,k)=>{const pts=sh.pts.filter(p=>p[0]>=t0&&p[0]<=t1);if(pts.length<2)return;g+=`<polyline fill="none" stroke="${HCOL[k%HCOL.length]}" stroke-width="${sh.i===o.m.win?2.6:1.8}" points="${pts.map(p=>x(p[0]).toFixed(1)+','+yp(p[1]).toFixed(1)).join(' ')}"><title>${esc(sh.b.t)}</title></polyline>`});
+    for(const e of o.sp)if(e.flag)g+=`<circle cx="${x(e.tp)}" cy="${yp(e.peak)}" r="5" fill="none" stroke="var(--acc)" stroke-width="2"><title>พุ่ง ${c(e.before)} → ${c(e.peak)}</title></circle>`;
+    const pp2=HIST.posts.filter(t=>t>=t0&&t<Math.min(t1,o.m.T));let n=c0;g+=pp2.map(t=>{n++;return`<circle cx="${x(t)}" cy="${yc(n)}" r="2.2" fill="var(--ink)"><title>${hhmm(t)} · ${n}</title></circle>`}).join('');
+    s.innerHTML=g})}
+/* ---------- trade log (Edge Function "trades") ---------- */
+const TR_URL=`${SB_URL}/functions/v1/trades`;
+async function trCall(body){const r=await fetch(TR_URL,{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({secret:store.get('etxTradeKey')||'',...body})});
+  const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw Error(j.error||('HTTP '+r.status));return j}
+async function loadTrades(quiet){if(!store.get('etxTradeKey')){HIST.trades=[];return}try{const j=await trCall({action:'list',from:new Date(NOW()-12*DAY).toISOString()});HIST.trades=j.trades||[]}
+  catch(e){HIST.trades=[];if(!quiet)$('#trMsg').textContent='โหลดเทรดไม่ได้: '+(String(e).includes('unauthorized')?'รหัสไม่ถูกต้อง (หรือยังไม่ได้ตั้ง trades_secret ใน Vault)':e)}}
+function renderTradeForm(){const sel=$('#trMk'),cur=sel.value,mk=[...HIST.mk.map(m=>({slug:m.slug,title:m.title,b:m.buckets.map(b=>b.t)})),...S.tr.filter(t=>!HIST.mk.some(m=>m.slug===t.slug)).map(t=>({slug:t.slug,title:t.title,b:(S.prices[t.slug]||[]).map(p=>p.t)}))];
+  sel.innerHTML=mk.map(m=>`<option value="${esc(m.slug)}">${esc(shortTitle(m.title))}</option>`).join('');if(cur&&mk.some(m=>m.slug===cur))sel.value=cur;
+  const bs=(mk.find(m=>m.slug===sel.value)||{b:[]}).b,cb=$('#trB').value;$('#trB').innerHTML=bs.map(b=>`<option>${esc(b)}</option>`).join('');if(bs.includes(cb))$('#trB').value=cb;
+  if(!$('#trTs').value)$('#trTs').value=new Date(Date.now()+ICT).toISOString().slice(0,16);if(!$('#trKey').value&&store.get('etxTradeKey'))$('#trKey').value=store.get('etxTradeKey');
+  $('#tblTrades').innerHTML=HIST.trades.length?'<thead><tr><th>เวลา (ICT)</th><th>ตลาด</th><th>รายการ</th><th class="n">ราคา</th><th class="n">หุ้น</th><th></th></tr></thead><tbody>'+HIST.trades.slice().reverse().map(t=>`<tr><td class="num">${fICT.format(new Date(t.ts))}</td><td>${esc(slugTitle(t.market_slug))}</td><td>${t.action==='buy'?'ซื้อ':'ขาย'} ${t.side==='yes'?'Yes':'No'} <b>${esc(t.bucket)}</b></td><td class="n">${c(+t.price)}</td><td class="n">${(+t.shares).toFixed(0)}</td><td><button data-del="${t.id}" style="min-height:32px">ลบ</button></td></tr>`).join('')+'</tbody>':''}
+$('#trMk').addEventListener('change',renderTradeForm);
+$('#trSave').addEventListener('click',async()=>{const key=$('#trKey').value.trim();if(key)store.set('etxTradeKey',key);const ts=Date.parse($('#trTs').value+':00+07:00');
+  const trade={ts:new Date(ts).toISOString(),market_slug:$('#trMk').value,bucket:$('#trB').value,side:$('#trSide').value,action:$('#trAct').value,price:+$('#trPx').value/100,shares:+$('#trSh').value};
+  try{await trCall({action:'add',trade});$('#trMsg').textContent='บันทึกแล้ว';await loadTrades();renderHist()}catch(e){$('#trMsg').textContent='บันทึกไม่ได้: '+(String(e).includes('unauthorized')?'รหัสไม่ถูกต้อง (หรือยังไม่ได้ตั้ง trades_secret ใน Vault)':e)}});
+$('#tblTrades').addEventListener('click',async e=>{const b=e.target.closest('button[data-del]');if(!b||!confirm('ลบเทรดนี้?'))return;try{await trCall({action:'delete',id:+b.dataset.del});await loadTrades();renderHist()}catch(err){$('#trMsg').textContent='ลบไม่ได้: '+err}});
+$('#histTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;HIST.off=+b.dataset.o;renderHist()});
 /* ---------- paper trading (paper_positions ผ่าน publishable key) ---------- */
 const PAPER={mode:'live',rows:{},at:{},err:null};
 const AG=[['2x','var(--acc)','','T−24.5h, T−17.5h'],['3x','var(--ink)','','T−16h, T−7h, T−2.5h'],['avg7d','var(--mut)','5 4','ซื้อตอนเปิดตลาด']];
@@ -540,12 +712,13 @@ $('#btnNow').addEventListener('click',()=>cycle(true));
 $('#slotTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.slotW=+b.dataset.w;renderToday()});
 $('#btnAlert').addEventListener('click',async()=>{S.set.alert=!S.set.alert;if(S.set.alert){beep();if('Notification'in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch(e){}}}save();setAlertBtn()});
 for(const id of['#figScale','#figHour','#figDow','#figMon','#figDay','#figToday','#figPaper','#figSilMon'])ro.observe($(id));
-loadSilence();setInterval(()=>{if(!document.hidden)loadSilence()},15*6e4);
+loadSilence().then(()=>{if(HIST.posts)renderHist()});setInterval(()=>{if(!document.hidden)loadSilence()},15*6e4);
+ro.observe($('#figHistTl'));setInterval(()=>{if(!document.hidden&&cache.R)loadHist()},15*6e4);
 $('#paperTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;PAPER.mode=b.dataset.m;renderPaper();refreshPaper()});
 refreshPaper(true);setInterval(()=>{if(!document.hidden&&PAPER.mode==='live')refreshPaper()},6e4);
 loadCache();$('#refresh').value=S.set.refresh;$('#wgt').value=S.set.w;$('#thr').value=S.set.thr;$('#boost').value=S.set.boost;
 setAlertBtn();
-S.live=false;loadTrackings().then(()=>{const i=S.tr.findIndex(m=>m.s<=NOW());S.sel=Math.max(0,i);renderAll();cycle(true);startRealtime()});
+S.live=false;loadTrackings().then(()=>{const i=S.tr.findIndex(m=>m.s<=NOW());S.sel=Math.max(0,i);renderAll();cycle(true);startRealtime();loadHist()});
 }
 </script>
 </body>

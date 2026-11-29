@@ -455,7 +455,10 @@
     "poll": { "verify_jwt": false },
     "health": { "verify_jwt": false },
     "telegram": { "verify_jwt": false },
-    "paper": { "verify_jwt": false }
+    "paper": { "verify_jwt": false },
+    "history": { "verify_jwt": false },
+    // trades: called from the browser, checked against Vault 'trades_secret' inside the function
+    "trades": { "verify_jwt": false }
   },
 
   "edge_runtime": {

@@ -3,6 +3,7 @@
 _อัปเดต 2026-11-29 · ✅ Silence analysis (SQL + หน้าเว็บ + 🔕) · deploy แล้ว_
 
 ## ถัดไป
+0. deploy #history (migration 20261129150000_history + functions history/trades) → invoke history → เปิดหน้าเว็บ #history · owner ตั้ง Vault trades_secret ถ้าจะใช้ trade log
 1. ติดตาม 🔕 ครั้งแรกใน Telegram (ตลาดเหลือ < 6 ชม. + เงียบ ≥ 2 ชม.)
 2. Model v2 (silence-conditioned) คู่กับ v1 — ข้อ 4 a–f ตามสเปกของ user (29 พ.ย.): model_v1.ts / model_v2.ts, model_snapshots, agent 2x/3x × v1/v2, backtest `reports/model_v1_vs_v2_<date>.md`, scorecard · ห้ามเปลี่ยน default เป็น v2 เอง
 
