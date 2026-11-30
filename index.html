@@ -57,6 +57,15 @@ tr.lvm1 td{background:light-dark(#fbe1de,#3b1e1c)}tr.lvm2 td{background:light-da
 .topic .tw{display:flex;gap:4px;margin:6px 0 2px}.topic .tw button{min-height:30px;font-size:12px;padding:0 8px}
 .topic .tw button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .topic .sug{min-height:34px;font-size:13px;margin-top:6px;width:100%}
+.topic .src{font-size:11px;color:var(--mut);margin:2px 0 0}.topic .sub{font-size:12px;color:var(--mut);margin:-3px 0 4px 92px}
+.topic .lnk{min-height:30px;font-size:12px;padding:0 8px;margin-left:auto}
+.tg{display:inline-block;font-size:11px;line-height:17px;padding:0 6px;border-radius:8px;margin-right:6px;vertical-align:1px;background:var(--line);color:var(--ink)}
+.tg.pol{background:light-dark(#fde2d4,#4a2716);color:light-dark(#9a3412,#fdba8c)}.tg.grok{background:light-dark(#e0e7ff,#262a52);color:light-dark(#3730a3,#c7d2fe)}
+.tg.spx{background:light-dark(#dbeafe,#172a4a);color:light-dark(#1e40af,#bfdbfe)}.tg.tsl{background:light-dark(#fee2e2,#4a1d1d);color:light-dark(#991b1b,#fecaca)}
+.tg.xp{background:light-dark(#e5e7eb,#2b2f36);color:var(--ink)}.tg.rx{background:transparent;color:var(--mut);border:1px solid var(--line)}
+#lbDlg{max-width:560px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:16px}
+#lbDlg::backdrop{background:rgba(0,0,0,.35)}#lbDlg .lbp{white-space:pre-wrap;font-size:15px;margin:6px 0 12px;max-height:40vh;overflow:auto}
+#lbDlg .lbb{display:flex;flex-wrap:wrap;gap:6px}#lbDlg .lbb button{min-height:40px}
 .dtabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;align-items:flex-start}
 .dtabs .dt{display:flex;flex-direction:column;gap:4px;flex:none}
 .dtabs .dt>button{min-height:40px;font-size:14px}.dtabs .dt>button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -101,6 +110,7 @@ html{scroll-padding-top:56px}
   <div class="evrow">
     <div><div class="sm mut" style="margin-bottom:4px">ปรับตามอีเวนต์ที่จะเกิดในช่วงที่เหลือ (ค่าเฉลี่ยผลต่อ 48h จากอดีต)</div><div class="chips" id="chips"></div></div>
     <aside class="card topic" id="topic" aria-label="แนวโน้มหัวข้อโพสต์"></aside>
+    <dialog id="lbDlg" aria-label="Label posts"></dialog>
   </div>
   <div class="ctrl">
     <label>ปรับเอง (± โพสต์)<input type="number" id="boost" value="0" step="1"></label>
@@ -390,8 +400,8 @@ function renderEvents(){$('#tblEv').innerHTML='<thead><tr><th>ประเภท
   $('#chips').innerHTML=EVT.map(e=>`<label><input type="checkbox" value="${esc(e.type)}" ${S.ev.has(e.type)?'checked':''}>${esc(e.th)} <span class="mut num">${e.d48>0?'+':''}${Math.round(e.d48)}</span></label>`).join('');
   const nw=S.news;$('#news').innerHTML=nw&&nw.items?.length?`<p class="mut">อัปเดต ${fICT.format(new Date(nw.updated))} · จาก Google News</p>`+nw.items.slice(0,12).map(i=>`<p><a href="${esc(i.link)}" target="_blank" rel="noopener">${esc(i.title)}</a> <span class="mut">· ${esc(i.source||'')} · ${fICT.format(new Date(i.date))}</span></p>`).join(''):
    `<p class="mut">ฟีดข่าวอัตโนมัติจะแสดงเมื่อโฮสต์บน GitHub (GitHub Action ดึงข่าวทุกชั่วโมง) · ระหว่างนี้: <a href="https://news.google.com/search?q=Elon%20Musk&hl=en-US" target="_blank" rel="noopener">Google News: Elon Musk</a> · <a href="https://x.com/elonmusk" target="_blank" rel="noopener">x.com/elonmusk</a> · <a href="https://www.rocketlaunch.live/?filter=spacex" target="_blank" rel="noopener">SpaceX launch schedule</a></p>`}
-function renderFeed(){const now=NOW();const ps=[...S.recent.values()].filter(p=>p.t<now).sort((a,b)=>b.t-a.t).slice(0,25);
-  $('#feed').innerHTML=ps.length?ps.map(p=>`<div><time>${fICT.format(new Date(p.t))} ICT</time>${esc(p.c)}</div>`).join(''):'<div class="mut">ยังไม่มีโพสต์ใหม่ที่ดึงมา (ต้องเปิดแบบ live)</div>';
+function renderFeed(){const now=NOW();const pe=[...S.recent.entries()].filter(([,p])=>p.t<now).sort((a,b)=>b[1].t-a[1].t).slice(0,25),ps=pe.map(x=>x[1]);
+  $('#feed').innerHTML=pe.length?pe.map(([id,p])=>`<div><time>${fICT.format(new Date(p.t))} ICT</time>${tBadge(topicOf(id,p.c))}${esc(p.c)}</div>`).join(''):'<div class="mut">ยังไม่มีโพสต์ใหม่ที่ดึงมา (ต้องเปิดแบบ live)</div>';
   const h=cache.h;let gaps=[],last=-1;for(let i=Math.max(0,h.length-24*60);i<h.length;i++)if(h[i]){if(last>=0&&i-last>1)gaps.push(i-last);last=i}
   const lp=ps[0]?.t||lastFromBins(h);$('#silence').textContent=lp?`เงียบมา ${((now-lp)/HR).toFixed(1)} ชม. · ช่วงเงียบ ≥2 ชม. ใน 60 วันล่าสุด: มัธยฐาน ${median(gaps.filter(g=>g>=2)).toFixed(0)} ชม., p90 ${quant(gaps.filter(g=>g>=2),.9).toFixed(0)} ชม. (ช่วงที่โพสต์น้อยสุดมักอยู่ราว 16:00–20:00 ICT)`:''}
 
@@ -626,6 +636,24 @@ function drawHist(){const v=HIST.v;if(!v)return;{const{s,W,H}=svgBox('#figHistTl
     s.innerHTML=g})}
 /* ---------- trade log (Edge Function "trades") ---------- */
 const TR_URL=`${SB_URL}/functions/v1/trades`;
+/* ---------- โหมดติดป้าย (ป้ายของเจ้าของ → post_labels ผ่าน Edge Function "labels", รหัสเดียวกับ trade log) ---------- */
+const LB_URL=`${SB_URL}/functions/v1/labels`,LB_GOAL=200;
+const LB_OPTS=[['politics','Politics'],['grok_xai','Grok/xAI'],['spacex','SpaceX'],['tesla','Tesla'],['x_platform','X platform'],['other','Other'],['reaction','Reaction']];
+async function lbCall(body){const r=await fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({secret:store.get('etxTradeKey')||'',...body})});
+  const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw new Error(j.error||String(r.status));return j}
+function lbRender(j,msg){const p=j?.post||null;S.lbPost=p;
+  $('#lbDlg').innerHTML=`<div style="display:flex;align-items:center;gap:8px"><b>ติดป้ายโพสต์</b><span class="mut sm">${j?`${j.labeled}/${LB_GOAL}`:''}</span><button data-x="1" style="margin-left:auto;min-height:32px">Close</button></div>`+
+   (store.get('etxTradeKey')?'':`<div class="ctrl"><label>รหัส (trades_secret)<input type="password" id="lbKey" autocomplete="off"></label><button data-k="1">Save key</button></div>`)+
+   (p?`<p class="sm mut" style="margin:8px 0 0">${fICT.format(new Date(Date.parse(p.created_at)))} ICT · สุ่มจาก 90 วันล่าสุด</p><div class="lbp">${esc(p.content||'')}</div><div class="lbb">${LB_OPTS.map(([v,l])=>`<button data-l="${v}">${l}</button>`).join('')}<button data-s="1">Skip</button></div>`:(j?'<p>ติดป้ายครบทุกโพสต์ใน 90 วันแล้ว</p>':''))+
+   `<p class="sm mut" id="lbMsg">${esc(msg||'')}</p>`}
+async function lbNext(msg){try{lbRender(await lbCall({action:'next'}),msg)}catch(e){lbRender(null,'โหลดไม่ได้: '+(String(e).includes('unauthorized')?'รหัสไม่ถูกต้อง (ตั้ง Vault trades_secret ก่อน)':e.message))}}
+function lbOpen(){const k=!!store.get('etxTradeKey');lbRender(null,k?'กำลังโหลด…':'ใส่รหัส trades_secret (รหัสเดียวกับบันทึกเทรด) แล้วกด Save key');$('#lbDlg').showModal();if(k)lbNext()}
+$('#lbDlg').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.x){$('#lbDlg').close();return}
+  if(b.dataset.k){store.set('etxTradeKey',($('#lbKey')?.value||'').trim());lbNext();return}
+  if(b.dataset.s){lbNext();return}
+  if(b.dataset.l&&S.lbPost){[...$('#lbDlg').querySelectorAll('.lbb button')].forEach(x=>x.disabled=true);
+    try{lbRender(await lbCall({action:'save',post_id:S.lbPost.id,label:b.dataset.l}),'บันทึกแล้ว')}catch(e){$('#lbMsg').textContent='บันทึกไม่ได้: '+e.message}}});
 async function trCall(body){const r=await fetch(TR_URL,{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({secret:store.get('etxTradeKey')||'',...body})});
   const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw Error(j.error||('HTTP '+r.status));return j}
 async function loadTrades(quiet){if(!store.get('etxTradeKey')){HIST.trades=[];return}try{const j=await trCall({action:'list',from:new Date(NOW()-12*DAY).toISOString()});HIST.trades=j.trades||[]}
@@ -694,12 +722,24 @@ const OTHER={k:'oth',th:'อื่นๆ'};
 function classify(c){const t=String(c||'').replace(/https?:\S+/g,'').trim();if(t.replace(/[^\p{L}\p{N}]/gu,'').length<12)return'short';
   let best=null,bs=0;for(const tp of TOPICS){const m=t.match(new RegExp(tp.re.source,'gi'));const n=m?m.length:0;if(n>bs){bs=n;best=tp.k}}return best||'oth'}
 const OTHER_KW=/\b(tesla|fsd|robotaxi|optimus|cybertruck|model [3ysx]|neuralink|boring|𝕏|x\.com|twitter)/i;
-S.tp=new Map();
+S.tp=new Map();S.tdb=new Map();
+/* topic จาก Supabase (LLM / keyword ฝั่ง server) → ถ้ายังไม่มีใช้ keyword ฝั่งหน้าเว็บ */
+const TMAP={politics:'pol',grok_xai:'grok',spacex:'spx',tesla:'oth',x_platform:'oth',other:'oth',reaction:'short'};
+const TBADGE={politics:['pol','การเมือง'],grok_xai:['grok','Grok·xAI'],spacex:['spx','SpaceX'],tesla:['tsl','Tesla'],x_platform:['xp','X'],other:['','อื่นๆ'],reaction:['rx','รีแอค']};
+const KW2DB={pol:'politics',grok:'grok_xai',spx:'spacex',oth:'other',short:'reaction'};
+function topicOf(id,c){const d=S.tdb.get(id);if(d&&d.k)return d;const k=classify(c);let db=KW2DB[k];
+  if(k==='oth'){const m=String(c).match(OTHER_KW);if(m){const w=m[1].toLowerCase();db=/𝕏|x\.com|twitter/.test(w)?'x_platform':/neuralink|boring/.test(w)?'other':'tesla'}}return{k:db,src:'web',tag:null}}
+const tBadge=o=>{const b=TBADGE[o.k]||TBADGE.other;return`<span class="tg ${b[0]}" title="${o.src==='llm'?'LLM':'keyword'}${o.tag?' · '+esc(o.tag):''}">${b[1]}</span>`};
+function setTdb(p){if(p?.id&&p.topic)S.tdb.set(p.id,{k:p.topic,k2:p.topic2,src:p.topic_src,tag:p.topic_tag})}
+function onTopicUpd(p){if(!p?.id||!p.topic)return;setTdb(p);clearTimeout(S.tuT);S.tuT=setTimeout(()=>{renderTopic();renderFeed()},800)}
 async function loadTopicPosts(){try{const now=Date.now(),j=await getJSON(`${XT}/users/elonmusk/posts?platform=X&startDate=${new Date(now-25*HR).toISOString()}&endDate=${new Date(now+HR).toISOString()}`);
-  for(const p of j.data||[])S.tp.set(p.id,{t:Date.parse(p.createdAt),c:String(p.content||'').slice(0,300)});for(const[id,p]of S.tp)if(p.t<now-26*HR)S.tp.delete(id)}catch(e){}}
+  for(const p of j.data||[])S.tp.set(p.id,{t:Date.parse(p.createdAt),c:String(p.content||'').slice(0,300)});for(const[id,p]of S.tp)if(p.t<now-26*HR){S.tp.delete(id);S.tdb.delete(id)}}catch(e){}
+  try{const now=Date.now(),r=await fetch(`${SB_URL}/rest/v1/posts?select=id,created_at,content,topic,topic2,topic_src,topic_tag&created_at=gte.${new Date(now-25*HR).toISOString()}&order=created_at.desc&limit=1000`,{headers:{apikey:SB_KEY}});
+   if(r.ok)for(const p of await r.json()){if(!S.tp.has(p.id))S.tp.set(p.id,{t:Date.parse(p.created_at),c:String(p.content||'').slice(0,300)});setTdb(p)}}catch(e){}}
 function renderTopic(){const el=$('#topic');if(!el)return;const now=NOW(),W=(S.topicW||6)*HR;
-  const src=new Map([...S.recent,...S.tp]);const ps=[...src.values()].filter(p=>p.t<now&&p.t>=now-W);const cnt={pol:0,grok:0,spx:0,oth:0,short:0};let oKw={};
-  for(const p of ps){const c=classify(p.c);cnt[c]++;if(c==='oth'){const m=String(p.c).match(OTHER_KW);if(m){const k=m[1].toLowerCase();oKw[k]=(oKw[k]||0)+1}}}
+  const src=new Map([...S.recent,...S.tp]);const ps=[...src.entries()].filter(([,p])=>p.t<now&&p.t>=now-W);const cnt={pol:0,grok:0,spx:0,oth:0,short:0},sub={tesla:0,x_platform:0,other:0},oKw={};let nL=0;
+  for(const[id,p]of ps){const o=topicOf(id,p.c),c=TMAP[o.k]||'oth';cnt[c]++;if(o.src==='llm')nL++;
+    if(c==='oth'){sub[o.k]=(sub[o.k]||0)+1;const tg=o.k==='tesla'?'Tesla':o.k==='x_platform'?'X':o.tag;if(tg)oKw[tg]=(oKw[tg]||0)+1}}
   const lab=ps.length-cnt.short,rows=[...TOPICS,OTHER].map(tp=>({...tp,n:cnt[tp.k],sh:lab?cnt[tp.k]/lab:0})).sort((a,b)=>b.sh-a.sh);
   let typ=0;if(cache.R){for(let k=1;k<=60;k++)typ+=cache.R(now-W-k*DAY,now-k*DAY);typ/=60}const rate=typ?ps.length/typ:1;
   const top=rows[0],sec=rows[1];let st,cls='';
@@ -710,11 +750,12 @@ function renderTopic(){const el=$('#topic');if(!el)return;const now=NOW(),W=(S.t
   else if(top.k==='oth'&&top.sh>=.5){const kw=Object.entries(oKw).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]).join(', ');st='อื่นๆ'+(kw?` (${kw})`:'')}
   else st=`Mixed (${rows.filter(r=>r.sh>=.2).map(r=>r.th).join(' + ')||top.th})`;
   const dom=TOPICS.find(t=>t.k===top.k&&top.sh>=.4&&rate>=1.15&&lab>=5);const evRow=dom&&EVT.find(e=>e.type===dom.ev);
-  el.innerHTML=`<h4>แนวโน้มหัวข้อตอนนี้ · ${ps.length} โพสต์ใน ${S.topicW||6} ชม.</h4>
+  const pcL=ps.length?Math.round(100*nL/ps.length):0;
+  el.innerHTML=`<h4>แนวโน้มหัวข้อตอนนี้ · ${ps.length} โพสต์ใน ${S.topicW||6} ชม.</h4><div class="src">จัดหมวดโดย: LLM ${pcL}% / keyword ${ps.length?100-pcL:0}%</div>
    <div class="st" style="color:${cls?'var(--acc)':'var(--ink)'}">${esc(st)}</div>
-   ${rows.map((r,i)=>`<div class="row"><span>${esc(r.th)}</span><div class="bar"><i style="width:${Math.round(r.sh*100)}%;background:${i===0&&r.sh>=.4?'var(--acc)':'#f2b705'}"></i></div><span class="num" style="text-align:right;${i===0&&r.sh>=.4?'color:var(--acc);font-weight:600':''}">${Math.round(r.sh*100)}%</span></div>`).join('')}
+   ${rows.map((r,i)=>`<div class="row"><span>${esc(r.th)}</span><div class="bar"><i style="width:${Math.round(r.sh*100)}%;background:${i===0&&r.sh>=.4?'var(--acc)':'#f2b705'}"></i></div><span class="num" style="text-align:right;${i===0&&r.sh>=.4?'color:var(--acc);font-weight:600':''}">${Math.round(r.sh*100)}%</span></div>${r.k==='oth'&&r.n?`<div class="sub">Tesla ${sub.tesla} · X ${sub.x_platform} · อื่น ${sub.other}</div>`:''}`).join('')}
    <div class="sm mut">อัตราโพสต์ ×${rate.toFixed(2)} ของปกติช่วงเดียวกัน · ไม่นับโพสต์สั้น/รีแอค ${cnt.short}</div>
-   <div class="tw" role="group" aria-label="ช่วงเวลา">${[3,6,24].map(h=>`<button data-h="${h}" aria-pressed="${(S.topicW||6)===h}">${h}h</button>`).join('')}</div>
+   <div class="tw" role="group" aria-label="ช่วงเวลา">${[3,6,24].map(h=>`<button data-h="${h}" aria-pressed="${(S.topicW||6)===h}">${h}h</button>`).join('')}<button class="lnk" data-lb="1">Label posts</button></div>
    ${evRow&&!S.ev.has(dom.ev)?`<button class="sug" data-ev="${esc(dom.ev)}">Suggest: ${esc(evRow.th)} (${evRow.d48>0?'+':''}${Math.round(evRow.d48)}/48h)</button>`:''}`}
 
 /* ---------- คาดการณ์ vs จริง (แท่งแบบ candlestick: ไส้ = p10–p90, ขีดหนา = ค่าคาด, จุด = จริง) ---------- */
@@ -797,7 +838,7 @@ const RT={on:false,ever:false,ch:null,ac:null};
 async function startRealtime(){if(RT.ch||!SB_KEY||SB_KEY.startsWith('__'))return;
   try{const{createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
    const sb=createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
-   RT.ch=sb.channel('posts-live').on('postgres_changes',{event:'INSERT',schema:'public',table:'posts'},e=>onLivePost(e.new))
+   RT.ch=sb.channel('posts-live').on('postgres_changes',{event:'INSERT',schema:'public',table:'posts'},e=>onLivePost(e.new)).on('postgres_changes',{event:'UPDATE',schema:'public',table:'posts'},e=>onTopicUpd(e.new))
     .subscribe(st=>{const on=st==='SUBSCRIBED';if(on&&RT.ever&&!RT.on&&S.live)cycle(false);if(on)RT.ever=true;RT.on=on;setStat()})}
   catch(e){RT.on=false;setStat()}}
 function onLivePost(p){const t=Date.parse(p?.created_at);if(p?.id&&t)S.tp.set(p.id,{t,c:String(p.content||'').slice(0,300)});if(!p?.id||!(t>=S.fz)||S.recent.has(p.id))return;
@@ -818,7 +859,7 @@ $('#tw').innerHTML=[30,90,365].map(d=>`<button aria-pressed="${d===S.tw}" data-d
 $('#tw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.tw=+b.dataset.d;[...$('#tw').children].forEach(x=>x.setAttribute('aria-pressed',x===b));drawTime()});
 $('#chips').addEventListener('change',e=>{const v=e.target.value;e.target.checked?S.ev.add(v):S.ev.delete(v);nowcast()});
 $('#fcvTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.i!=null){S.fcvSel=+b.dataset.i}else{const g=+b.dataset.g;S.fcvGhost.has(g)?S.fcvGhost.delete(g):S.fcvGhost.add(g)}renderFcv()});
-$('#topic').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.h){S.topicW=+b.dataset.h;renderTopic()}else if(b.dataset.ev){S.ev.add(b.dataset.ev);renderEvents();nowcast();renderTopic()}});
+$('#topic').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.lb){lbOpen()}else if(b.dataset.h){S.topicW=+b.dataset.h;renderTopic()}else if(b.dataset.ev){S.ev.add(b.dataset.ev);renderEvents();nowcast();renderTopic()}});
 for(const[id,k]of[['#boost','boost'],['#wgt','w'],['#thr','thr']])$(id).addEventListener('change',e=>{S.set[k]=+e.target.value||0;save();nowcast()});
 $('#refresh').addEventListener('change',e=>{S.set.refresh=+e.target.value;save();cycle(false)});
 $('#btnNow').addEventListener('click',()=>cycle(true));
