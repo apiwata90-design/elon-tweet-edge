@@ -280,7 +280,9 @@ const median=a=>quant(a,.5);
 function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
 function pois(l){if(l<=0)return 0;if(l>40)return Math.max(0,Math.round(l+Math.sqrt(l)*gauss()));const L=Math.exp(-l);let k=0,p=1;do{k++;p*=Math.random()}while(p>L);return k-1}
 const parseB=t=>{t=String(t).replace(/,/g,'').trim();const n=(t.match(/\d+/g)||[]).map(Number);if(t.startsWith('<'))return[0,n[0]-1];if(t.includes('+'))return[n[0],1e9];return[n[0],n[1]??n[0]]};
-const EVT=SNAP.evSummary;
+/* ผลของอีเวนต์ต่อ 48h: data/event_effects.json (scripts/event_effects.py — median + p10–p90 จากข้อมูลจริง) · ถ้าโหลดไม่ได้ใช้ SNAP เดิม */
+let EVT=SNAP.evSummary,EVT_META=null;
+const sgn=v=>(v>0?'+':v<0?'−':'')+Math.abs(Math.round(v)),evRange=e=>e.lo!=null?`${sgn(e.lo)}…${sgn(e.hi)}`:'';
 function simulate(m,h,R){const now=NOW(),from=Math.max(now,m.s),end=m.e,cur=m.cur;const rem=(end-from)/HR;
   if(rem<=0)return{x:new Int32Array(1).fill(cur),L:1,rem:0,boost:0};
   const kmin=Math.ceil((end-now)/DAY),an=[];for(let k=kmin;k<kmin+60;k++)an.push(R(from-k*DAY,end-k*DAY));
@@ -394,10 +396,11 @@ function drawDay(){const a=(cache.anom||[]).slice(-S.dayWin);const{s,W,H}=svgBox
   g+=T(W-6,pt+12,'— รายวัน   - - ฐาน 28 วัน   ● ผิดปกติ','end');s.innerHTML=g}
 
 /* ---------- events ---------- */
-function renderEvents(){$('#tblEv').innerHTML='<thead><tr><th>ประเภท</th><th class="n">วันนั้น ×ฐาน</th><th class="n">48h ±โพสต์</th><th class="n">n</th><th>ตัวอย่าง</th></tr></thead><tbody>'+EVT.map(e=>`<tr><td>${esc(e.th)}</td><td class="n">${e.r1.toFixed(2)}×</td><td class="n ${e.d48>0?'pos':''}">${e.d48>0?'+':''}${Math.round(e.d48)}</td><td class="n">${e.n}</td><td class="sm mut">${esc(e.ex)}</td></tr>`).join('')+'</tbody>';
+function renderEvents(){$('#tblEv').innerHTML='<thead><tr><th>ประเภท</th><th class="n">วันนั้น ×ฐาน</th><th class="n">48h ±โพสต์ (ค่ากลาง)</th><th class="n">ช่วง p10–p90</th><th class="n">n</th><th>ตัวอย่าง / เกณฑ์</th></tr></thead><tbody>'+EVT.map(e=>`<tr><td>${esc(e.th)}</td><td class="n">${e.r1.toFixed(2)}×</td><td class="n ${e.d48>0?'pos':''}">${sgn(e.d48)}</td><td class="n mut">${evRange(e)||'—'}</td><td class="n">${e.n}</td><td class="sm mut">${esc(e.ex)}${e.rule?` · ${esc(e.rule)}`:''}</td></tr>`).join('')+'</tbody>'+
+   (EVT_META?`<tfoot><tr><td colspan="6" class="sm mut">ข้อมูล ${esc(EVT_META.from)} … ${esc(EVT_META.to)} (${EVT_META.posts} โพสต์) · ทุกวัน ไม่กรองอีเวนต์: ค่ากลาง ${sgn(EVT_META.all.d48)} · p10–p90 ${evRange(EVT_META.all)} (= ความคลาดเคลื่อนปกติของโมเดล)</td></tr></tfoot>`:'');
   const now=NOW(),up=SNAP.upcoming.concat(S.launches).filter(u=>Date.parse(u.d)>=now-DAY).sort((a,b)=>Date.parse(a.d)-Date.parse(b.d)).slice(0,14);
-  $('#tblUp').innerHTML='<thead><tr><th>วันที่</th><th>อีเวนต์</th><th>คาดผล</th></tr></thead><tbody>'+up.map(u=>{const e=EVT.find(x=>x.type===u.type);return`<tr><td class="num">${esc(u.d.slice(0,10))}${u.est?' <span class="mut sm">(ประมาณ)</span>':''}</td><td>${esc(u.t)}${u.s?` <a class="src" href="${esc(u.s)}" target="_blank" rel="noopener">↗</a>`:''}</td><td class="n">${e?(e.d48>0?'+':'')+Math.round(e.d48)+'/48h':'—'}</td></tr>`}).join('')+'</tbody>';
-  $('#chips').innerHTML=EVT.map(e=>`<label><input type="checkbox" value="${esc(e.type)}" ${S.ev.has(e.type)?'checked':''}>${esc(e.th)} <span class="mut num">${e.d48>0?'+':''}${Math.round(e.d48)}</span></label>`).join('');
+  $('#tblUp').innerHTML='<thead><tr><th>วันที่</th><th>อีเวนต์</th><th>คาดผล</th></tr></thead><tbody>'+up.map(u=>{const e=EVT.find(x=>x.type===u.type);return`<tr><td class="num">${esc(u.d.slice(0,10))}${u.est?' <span class="mut sm">(ประมาณ)</span>':''}</td><td>${esc(u.t)}${u.s?` <a class="src" href="${esc(u.s)}" target="_blank" rel="noopener">↗</a>`:''}</td><td class="n">${e?sgn(e.d48)+'/48h'+(e.lo!=null?` <span class="mut sm">(${evRange(e)})</span>`:''):'—'}</td></tr>`}).join('')+'</tbody>';
+  $('#chips').innerHTML=EVT.map(e=>`<label><input type="checkbox" value="${esc(e.type)}" ${S.ev.has(e.type)?'checked':''}>${esc(e.th)} <span class="mut num">${sgn(e.d48)}${e.lo!=null?` <span class="sm">(${evRange(e)})</span>`:''}</span></label>`).join('');
   const nw=S.news;$('#news').innerHTML=nw&&nw.items?.length?`<p class="mut">อัปเดต ${fICT.format(new Date(nw.updated))} · จาก Google News</p>`+nw.items.slice(0,12).map(i=>`<p><a href="${esc(i.link)}" target="_blank" rel="noopener">${esc(i.title)}</a> <span class="mut">· ${esc(i.source||'')} · ${fICT.format(new Date(i.date))}</span></p>`).join(''):
    `<p class="mut">ฟีดข่าวอัตโนมัติจะแสดงเมื่อโฮสต์บน GitHub (GitHub Action ดึงข่าวทุกชั่วโมง) · ระหว่างนี้: <a href="https://news.google.com/search?q=Elon%20Musk&hl=en-US" target="_blank" rel="noopener">Google News: Elon Musk</a> · <a href="https://x.com/elonmusk" target="_blank" rel="noopener">x.com/elonmusk</a> · <a href="https://www.rocketlaunch.live/?filter=spacex" target="_blank" rel="noopener">SpaceX launch schedule</a></p>`}
 function renderFeed(){const now=NOW();const pe=[...S.recent.entries()].filter(([,p])=>p.t<now).sort((a,b)=>b[1].t-a[1].t).slice(0,25),ps=pe.map(x=>x[1]);
@@ -749,14 +752,14 @@ function renderTopic(){const el=$('#topic');if(!el)return;const now=NOW(),W=(S.t
   else if(top.sh<.4&&rate>=.7&&rate<=1.3)st='ปกติดี';
   else if(top.k==='oth'&&top.sh>=.5){const kw=Object.entries(oKw).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]).join(', ');st='อื่นๆ'+(kw?` (${kw})`:'')}
   else st=`Mixed (${rows.filter(r=>r.sh>=.2).map(r=>r.th).join(' + ')||top.th})`;
-  const dom=TOPICS.find(t=>t.k===top.k&&top.sh>=.4&&rate>=1.15&&lab>=5);const evRow=dom&&EVT.find(e=>e.type===dom.ev);
+  const dom=TOPICS.find(t=>t.k===top.k&&top.sh>=.4&&rate>=1.15&&lab>=5);const evRow=dom&&EVT.find(e=>e.type===dom.ev&&Math.abs(e.d48)>=5);  /* แนะนำเฉพาะอีเวนต์ที่มีผลจริง (data/event_effects.json) */
   const pcL=ps.length?Math.round(100*nL/ps.length):0;
   el.innerHTML=`<h4>แนวโน้มหัวข้อตอนนี้ · ${ps.length} โพสต์ใน ${S.topicW||6} ชม.</h4><div class="src">จัดหมวดโดย: LLM ${pcL}% / keyword ${ps.length?100-pcL:0}%</div>
    <div class="st" style="color:${cls?'var(--acc)':'var(--ink)'}">${esc(st)}</div>
    ${rows.map((r,i)=>`<div class="row"><span>${esc(r.th)}</span><div class="bar"><i style="width:${Math.round(r.sh*100)}%;background:${i===0&&r.sh>=.4?'var(--acc)':'#f2b705'}"></i></div><span class="num" style="text-align:right;${i===0&&r.sh>=.4?'color:var(--acc);font-weight:600':''}">${Math.round(r.sh*100)}%</span></div>${r.k==='oth'&&r.n?`<div class="sub">Tesla ${sub.tesla} · X ${sub.x_platform} · อื่น ${sub.other}</div>`:''}`).join('')}
    <div class="sm mut">อัตราโพสต์ ×${rate.toFixed(2)} ของปกติช่วงเดียวกัน · ไม่นับโพสต์สั้น/รีแอค ${cnt.short}</div>
    <div class="tw" role="group" aria-label="ช่วงเวลา">${[3,6,24].map(h=>`<button data-h="${h}" aria-pressed="${(S.topicW||6)===h}">${h}h</button>`).join('')}<button class="lnk" data-lb="1">Label posts</button></div>
-   ${evRow&&!S.ev.has(dom.ev)?`<button class="sug" data-ev="${esc(dom.ev)}">Suggest: ${esc(evRow.th)} (${evRow.d48>0?'+':''}${Math.round(evRow.d48)}/48h)</button>`:''}`}
+   ${evRow&&!S.ev.has(dom.ev)?`<button class="sug" data-ev="${esc(dom.ev)}">Suggest: ${esc(evRow.th)} (${sgn(evRow.d48)}/48h, ${evRange(evRow)})</button>`:''}`}
 
 /* ---------- คาดการณ์ vs จริง (แท่งแบบ candlestick: ไส้ = p10–p90, ขีดหนา = ค่าคาด, จุด = จริง) ---------- */
 /* ปุ่มหลัก: Avg ND = เฉลี่ย Today … Day-(N−1) · Day-1 / Today = วันเดียว · Day+1 / Day+2 = คาดล่วงหน้า ณ ตอนนี้ · ปุ่มเงา (g) = รายวัน */
@@ -819,6 +822,7 @@ async function loadPrices(m){if(!S.live||!m)return;try{const j=await getJSON(`${
   S.prices[m.slug]=ev.markets.map(x=>{let op=[];try{op=JSON.parse(x.outcomePrices||'[]')}catch(e){}const n=v=>v==null||v===''?null:+v;return{t:x.groupItemTitle,bid:n(x.bestBid),ask:n(x.bestAsk),mid:op.length?+op[0]:null,vol:+(x.volume||0)}})}catch(e){}
   try{const j=await getJSON(`${XT}/trackings/${m.id}?includeStats=true`);if(j.data?.stats?.total!=null)S.official[m.id]=j.data.stats.total}catch(e){}}
 async function loadSide(){try{const j=await getJSON('data/news.json',8000);S.news=j}catch(e){}
+  try{const j=await getJSON('data/event_effects.json',8000);if(j?.events?.length){EVT=j.events;EVT_META=j}}catch(e){}
   const c=store.get('etxLL');if(c&&Date.now()-c.t<HR){S.launches=c.v;return}
   try{const j=await getJSON('data/launches.json',8000);S.launches=j.items||[]}catch(e){try{const j=await getJSON(`${LL}/launch/upcoming/?search=starship&limit=6`);S.launches=(j.results||[]).map(r=>({d:r.net,t:r.name+(r.status?.abbrev?` · ${r.status.abbrev}`:''),type:'Starship launch',est:r.status?.abbrev!=='Go'}))}catch(e){}}
   store.set('etxLL',{t:Date.now(),v:S.launches})}

@@ -1,0 +1,158 @@
+{
+ "generated": "2026-11-30",
+ "posts": 15505,
+ "from": "2025-11-01",
+ "to": "2026-11-30",
+ "all": {
+  "n": 331,
+  "lo": -32.9,
+  "d48": -3.8,
+  "hi": 34.3
+ },
+ "events": [
+  {
+   "type": "Starship launch",
+   "th": "Starship launch",
+   "ex": "Flight 12–15, tower catch",
+   "n": 10,
+   "d48": -0.0,
+   "mean": 2.4,
+   "lo": -15.6,
+   "hi": 21.9,
+   "r1": 1.14,
+   "rule": "วันที่มีโพสต์ tag Starship launch/flight ≥ 3 · โพสต์เรื่องอื่นลดลงพอๆ กัน (แทนที่ ไม่เพิ่ม)"
+  },
+  {
+   "type": "Starlink news",
+   "th": "ข่าว Starlink",
+   "ex": "Starlink India / Airlines / Mobile / Ukraine / launches",
+   "n": 36,
+   "d48": 10.2,
+   "mean": 14.8,
+   "lo": -22.2,
+   "hi": 64.0,
+   "r1": 1.18,
+   "rule": "วันที่มีโพสต์ tag Starlink ≥ 3 · เรื่องอื่นเพิ่มเล็กน้อย (≥ 8/วัน +69 แต่ n = 4)"
+  },
+  {
+   "type": "Product launch (Musk co.)",
+   "th": "เปิดตัวใหญ่ (≥ 12 โพสต์/วัน)",
+   "ex": "วันที่เขาโพสต์เรื่องเปิดตัว Grok/Tesla ≥ 12 อัน",
+   "n": 17,
+   "d48": 19.9,
+   "mean": 30.3,
+   "lo": 1.2,
+   "hi": 73.0,
+   "r1": 1.62,
+   "rule": "tag เปิดตัว Grok/Tesla ≥ 12 โพสต์/วัน"
+  },
+  {
+   "type": "Product launch (minor)",
+   "th": "เปิดตัวทั่วไป",
+   "ex": "โพสต์เรื่องเปิดตัว 3–11 อัน/วัน",
+   "n": 28,
+   "d48": -6.4,
+   "mean": -2.2,
+   "lo": -31.7,
+   "hi": 26.7,
+   "r1": 1.12,
+   "rule": "tag เปิดตัว Grok/Tesla ≥ 3 โพสต์/วัน (ส่วนใหญ่แทนที่เรื่องอื่น)"
+  },
+  {
+   "type": "Grok model release",
+   "th": "ปล่อยโมเดล Grok ใหม่",
+   "ex": "Grok 4.5, 4.6, 4.7",
+   "n": 11,
+   "d48": 17.2,
+   "mean": 22.1,
+   "lo": -15.9,
+   "hi": 58.4,
+   "r1": 1.04,
+   "rule": "วันที่มีโพสต์ tag Grok <เลขรุ่น> ≥ 2 · เรื่องอื่นเพิ่มด้วย"
+  },
+  {
+   "type": "Tesla earnings",
+   "th": "งบ Tesla",
+   "ex": "งบ/ประชุมผู้ถือหุ้น Tesla",
+   "n": 6,
+   "d48": -4.6,
+   "mean": -3.0,
+   "lo": -29.1,
+   "hi": 24.7,
+   "r1": 0.75,
+   "rule": "วันที่มีโพสต์ tag งบ/ผู้ถือหุ้น Tesla ≥ 1 (เขาแทบไม่โพสต์เรื่องนี้)"
+  },
+  {
+   "type": "IPO / capital markets",
+   "th": "IPO / ตลาดทุน",
+   "ex": "SpaceX IPO, valuation",
+   "n": 2,
+   "d48": 4.1,
+   "mean": 4.1,
+   "lo": -4.1,
+   "hi": 12.3,
+   "r1": 1.17,
+   "rule": "วันที่มีโพสต์ tag IPO/valuation ≥ 2"
+  },
+  {
+   "type": "Scandal / fraud storm",
+   "th": "ข่าวฉาว/fraud (≥ 8 โพสต์/วัน)",
+   "ex": "USAID, DOGE, Minnesota/Somali fraud, Epstein files, election fraud",
+   "n": 5,
+   "d48": 16.3,
+   "mean": 21.5,
+   "lo": -21.0,
+   "hi": 68.5,
+   "r1": 1.21,
+   "rule": "tag USAID/DOGE/fraud/Epstein ≥ 8 โพสต์/วัน · เรื่องอื่นเพิ่มด้วย"
+  },
+  {
+   "type": "Political / regulatory clash",
+   "th": "การเมือง/ขัดแย้งกับรัฐ",
+   "ex": "วันที่การเมือง ≥ 60% ของโพสต์",
+   "n": 10,
+   "d48": 7.8,
+   "mean": 15.1,
+   "lo": -26.9,
+   "hi": 63.4,
+   "r1": 1.21,
+   "rule": "การเมือง ≥ 60% ของโพสต์ในวันนั้น (≥ 15 โพสต์)"
+  },
+  {
+   "type": "Politics-heavy yesterday",
+   "th": "เมื่อวานการเมืองเด่น",
+   "ex": "รู้ล่วงหน้า: เมื่อวานการเมือง ≥ 60%",
+   "n": 16,
+   "d48": 1.0,
+   "mean": 8.3,
+   "lo": -33.8,
+   "hi": 54.3,
+   "r1": 1.0,
+   "rule": "เมื่อวานการเมือง ≥ 60% → วัด 48h เริ่มวันนี้ (ไม่มี selection bias)"
+  },
+  {
+   "type": "Grok-heavy yesterday",
+   "th": "เมื่อวาน Grok เด่น",
+   "ex": "รู้ล่วงหน้า: เมื่อวาน Grok/xAI ≥ 30%",
+   "n": 105,
+   "d48": -2.2,
+   "mean": 2.7,
+   "lo": -29.9,
+   "hi": 42.7,
+   "r1": 1.03,
+   "rule": "เมื่อวาน Grok/xAI ≥ 30% → วัด 48h เริ่มวันนี้"
+  },
+  {
+   "type": "US holiday",
+   "th": "วันหยุดสหรัฐฯ",
+   "ex": "Thanksgiving, Christmas, New Year, July 4 …",
+   "n": 9,
+   "d48": -22.7,
+   "mean": -25.9,
+   "lo": -43.0,
+   "hi": -9.9,
+   "r1": 0.57,
+   "rule": "ปฏิทินวันหยุดสหรัฐฯ (ไม่มี selection bias)"
+  }
+ ]
+}

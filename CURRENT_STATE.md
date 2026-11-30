@@ -1,6 +1,6 @@
 # CURRENT_STATE — Elon Tweet Edge
 
-_อัปเดตล่าสุด: 2026-11-30 · เฟส 1–3 เสร็จ · Silence analysis live · **#history deploy แล้ว** · **แผงแนวโน้มหัวข้อ (keyword)** · **การ์ดคาดการณ์ vs จริง** · ปุ่มเป็นภาษาอังกฤษ (กติกาในหัวข้อ "กติกาตั้งชื่อปุ่ม") · ถัดไป: จัดหมวดโพสต์ด้วย LLM (secret `ANTHROPIC_API_KEY` ตั้งแล้ว 30 พ.ย.)_
+_อัปเดตล่าสุด: 2026-11-30 · เฟส 1–3 เสร็จ · Silence analysis live · **#history deploy แล้ว** · **แผงแนวโน้มหัวข้อ (keyword)** · **การ์ดคาดการณ์ vs จริง** · ปุ่มเป็นภาษาอังกฤษ (กติกาในหัวข้อ "กติกาตั้งชื่อปุ่ม") · **จัดหมวดโพสต์ด้วย LLM** (backfill ครบ) · **ปุ่มอีเวนต์จากข้อมูลจริง (ค่ากลาง + p10–p90)** · ถัดไป: ติดป้าย ≥ 150 → eval_topics_
 
 ## ผล backtest v2 (2026-11-27) — รายละเอียดใน [reports/backtest_v2_2026-11-27.md](reports/backtest_v2_2026-11-27.md)
 - ต้นทุนสมจริงขึ้น: half-spread ตามช่วงราคา (ตารางงานวิจัย) · fee taker r·f·(1−f) r = 0.01 (gamma `feeSchedule`, culture_fees) ทั้งซื้อ/ขาย · ห้ามซื้อนอก 5–95¢ · checkpoint ชุดเดิม
@@ -87,6 +87,24 @@ GitHub Action ชม.ละครั้ง ─▶ data/hourly.json, news.json, l
 - ท้ายการ์ด: 15 วันล่าสุด (Day-1 … Day-15) ยอดจริงอยู่ในช่วง 80% = X/15 วัน (30 พ.ย. = 12/15)
 - โค้ด: `FCV_DAYS`, `fcvDay`, `fcvGet` (memo ต่อรอบ `FCVM`), `fcvAvg`, `renderFcv`, `drawFcv` · มาจาก topic-and-forecast.patch (e3395f5) + ปรับตามสเปก 30 พ.ย.
 - ทดสอบ: Chrome headless 1280px + 390px กดทุกปุ่ม → ไม่มี console error · ไม่ล้นแนวนอน · บนมือถือป้ายตัวเลขข้างจุดเบียดกันเล็กน้อยเมื่อเปิดเงาหลายวัน
+
+### จัดหมวดโพสต์ด้วย LLM (claude-haiku-5-5) — 2026-11-30
+- หมวด: politics · grok_xai · spacex · tesla · x_platform · other · reaction + `topic2` + `topic_conf` + `topic_tag` (หัวข้อย่อย 1–4 คำ เช่น "Starship Launch", "USAID", "Grok 4.6") · `topic_src` = llm | keyword
+- โค้ด: [supabase/functions/_shared/topic.ts](supabase/functions/_shared/topic.ts) (≤ 20 โพสต์/request, JSON schema, effort low, keyword เป็นทางสำรอง) · key = Supabase secret `ANTHROPIC_API_KEY` (user ตั้งเอง)
+- poll: จัดหมวดโพสต์ 48 ชม. ล่าสุดที่ยังไม่มีหมวด / เป็น keyword (≤ 40 โพสต์, ≤ 7 วิ, หลังส่ง Telegram) · LLM ล้ม → keyword + ข้าม LLM 5 นาที · state `topic_llm` (สถานะ + token รายวัน)
+- health: Telegram ⚠️ "LLM จัดหมวดโพสต์ใช้ไม่ได้" (key ผิด/หมดอายุ, เครดิตหมด, ล้ม ≥ 3 รอบ) และ ✅ เมื่อกลับมา — ทำงานตลอด ไม่ผูกกับช่วงตลาด · ทดสอบ `{"simulate_llm":"x"}`
+- Edge Function `topics`: backfill `{"backfill":{"days":400,"limit":360,"parallel":3}}` (≤ 45 วิ/ครั้ง) · `{"usage":true}` = token สะสม · backfill ครบแล้ว 30 พ.ย.: 15,575 โพสต์, 781 request, 2.22M in / 0.99M out ≈ $0.72
+- Edge Function `labels` + ตาราง `post_labels` + RPC `label_next()` · RPC `topic_mix(hours)` (สัดส่วน + อัตราเทียบ 60 วัน)
+- หน้าเว็บ: แผงหัวข้อใช้ topic จาก DB (+ Realtime UPDATE) → keyword ฝั่งเว็บเฉพาะโพสต์ที่ยังไม่มีหมวด · "จัดหมวดโดย: LLM X% / keyword Y%" · อื่นๆ แยก Tesla / X / อื่น · ป้ายหมวดใน feed · ปุ่ม **Label posts** (สุ่มโพสต์ 90 วัน, 7 หมวด + Skip, X/200, รหัส `trades_secret`)
+- ค้าง: owner ตั้ง Vault `trades_secret` → ติดป้าย ≥ 150 → `scripts/eval_topics.ts` (accuracy + confusion LLM vs keyword)
+
+### ผลของอีเวนต์ต่อ 48h (ปุ่มอีเวนต์) — 2026-11-30 · [reports/event_effects_2026-11-30.md](reports/event_effects_2026-11-30.md)
+- [scripts/event_effects.py](scripts/event_effects.py) + [scripts/event_defs.json](scripts/event_defs.json) → `data/event_effects.json` (หน้าเว็บโหลดแทน SNAP.evSummary เดิมที่มี n = 2–3)
+- วิธี: excess = ยอดจริง 48h จาก 00:00 ICT ของวันอีเวนต์ − baseline ของโมเดลเว็บ (เฉลี่ย 60 วันช่วงเดียวกัน × แนวโน้ม 7d/60d) · อีเวนต์หาจาก tag LLM / สัดส่วนหมวดต่อวัน / ปฏิทินวันหยุด · `--sweep` ไล่เกณฑ์โพสต์/วัน + แยก "เพิ่มจริง vs แทนที่เรื่องอื่น" + ผลวันถัดไป
+- ชิป: ค่ากลาง (ใช้ในเลขคาดการณ์ เลขเดียวเหมือนเดิม) + (p10…p90) · ตาราง #events มีคอลัมน์ช่วง + ความคลาดเคลื่อนปกติของโมเดล (ทุกวัน: −33…+34) · Suggest ในแผงหัวข้อเฉพาะอีเวนต์ |ค่ากลาง| ≥ 5
+- ผล: วันหยุดสหรัฐฯ −23 (−43…−10) · เปิดตัวใหญ่ ≥ 12 โพสต์/วัน +20 (+1…+73) · เปิดตัวทั่วไป −6 · Grok รุ่นใหม่ +17 · ข่าวฉาว/fraud ≥ 8/วัน +16 · Starlink ≥ 3/วัน +10 · การเมือง ≥ 60% +8 · Starship 0 (แทนที่เรื่องอื่น) · งบ Tesla −5 · IPO n = 2
+- ⚠️ อีเวนต์จาก tag/สัดส่วนมี selection bias (วันนั้นมีโพสต์เรื่องนั้นอยู่แล้ว) → ค่ากลางเอียงสูง · ไม่มี bias: วันหยุด, "เมื่อวาน…เด่น", คอลัมน์ next-day
+- รันใหม่: `python scripts/event_effects.py --fetch` (แก้เกณฑ์ใน event_defs.json แล้วรัน → build)
 
 ### กติกาตั้งชื่อปุ่ม (ใช้กับปุ่มใหม่ทุกอัน) — 2026-11-30
 - ปุ่มเป็นภาษาอังกฤษสั้นๆ · หัวการ์ด คำอธิบาย และข้อความในตาราง ยังเป็นภาษาไทย

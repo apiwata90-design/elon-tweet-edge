@@ -1,0 +1,140 @@
+[
+ {
+  "type": "Starship launch",
+  "th": "Starship launch",
+  "ex": "Flight 12–15, tower catch",
+  "kind": "tag",
+  "pattern": "starship (launch|flight|catch|orbital|liftoff)|^starship$|flight 1[0-9]",
+  "topics": [
+   "spacex"
+  ],
+  "min_posts": 3,
+  "rule": "วันที่มีโพสต์ tag Starship launch/flight ≥ 3 · โพสต์เรื่องอื่นลดลงพอๆ กัน (แทนที่ ไม่เพิ่ม)"
+ },
+ {
+  "type": "Starlink news",
+  "th": "ข่าว Starlink",
+  "ex": "Starlink India / Airlines / Mobile / Ukraine / launches",
+  "kind": "tag",
+  "pattern": "starlink",
+  "topics": [
+   "spacex",
+   "politics",
+   "other"
+  ],
+  "min_posts": 3,
+  "rule": "วันที่มีโพสต์ tag Starlink ≥ 3 · เรื่องอื่นเพิ่มเล็กน้อย (≥ 8/วัน +69 แต่ n = 4)"
+ },
+ {
+  "type": "Product launch (Musk co.)",
+  "th": "เปิดตัวใหญ่ (≥ 12 โพสต์/วัน)",
+  "ex": "วันที่เขาโพสต์เรื่องเปิดตัว Grok/Tesla ≥ 12 อัน",
+  "kind": "tag",
+  "pattern": "^grok \\d|release|launch|unveil|grok (build|imagine|voice|bot)$|roadster|cybercab|robotaxi",
+  "topics": [
+   "grok_xai",
+   "tesla"
+  ],
+  "min_posts": 12,
+  "rule": "tag เปิดตัว Grok/Tesla ≥ 12 โพสต์/วัน"
+ },
+ {
+  "type": "Product launch (minor)",
+  "th": "เปิดตัวทั่วไป",
+  "ex": "โพสต์เรื่องเปิดตัว 3–11 อัน/วัน",
+  "kind": "tag",
+  "pattern": "^grok \\d|release|launch|unveil|grok (build|imagine|voice|bot)$|roadster|cybercab|robotaxi",
+  "topics": [
+   "grok_xai",
+   "tesla"
+  ],
+  "min_posts": 3,
+  "rule": "tag เปิดตัว Grok/Tesla ≥ 3 โพสต์/วัน (ส่วนใหญ่แทนที่เรื่องอื่น)"
+ },
+ {
+  "type": "Grok model release",
+  "th": "ปล่อยโมเดล Grok ใหม่",
+  "ex": "Grok 4.5, 4.6, 4.7",
+  "kind": "tag",
+  "pattern": "^grok \\d(\\.\\d)?( release)?$",
+  "topics": [
+   "grok_xai"
+  ],
+  "min_posts": 2,
+  "rule": "วันที่มีโพสต์ tag Grok <เลขรุ่น> ≥ 2 · เรื่องอื่นเพิ่มด้วย"
+ },
+ {
+  "type": "Tesla earnings",
+  "th": "งบ Tesla",
+  "ex": "งบ/ประชุมผู้ถือหุ้น Tesla",
+  "kind": "tag",
+  "pattern": "tesla earnings|shareholder",
+  "topics": [
+   "tesla"
+  ],
+  "min_posts": 1,
+  "rule": "วันที่มีโพสต์ tag งบ/ผู้ถือหุ้น Tesla ≥ 1 (เขาแทบไม่โพสต์เรื่องนี้)"
+ },
+ {
+  "type": "IPO / capital markets",
+  "th": "IPO / ตลาดทุน",
+  "ex": "SpaceX IPO, valuation",
+  "kind": "tag",
+  "pattern": "ipo|valuation",
+  "topics": [
+   "spacex",
+   "tesla",
+   "grok_xai",
+   "other"
+  ],
+  "min_posts": 2,
+  "rule": "วันที่มีโพสต์ tag IPO/valuation ≥ 2"
+ },
+ {
+  "type": "Scandal / fraud storm",
+  "th": "ข่าวฉาว/fraud (≥ 8 โพสต์/วัน)",
+  "ex": "USAID, DOGE, Minnesota/Somali fraud, Epstein files, election fraud",
+  "kind": "tag",
+  "pattern": "usaid|doge|fraud|scandal|corruption|epstein",
+  "topics": [
+   "politics",
+   "other"
+  ],
+  "min_posts": 8,
+  "rule": "tag USAID/DOGE/fraud/Epstein ≥ 8 โพสต์/วัน · เรื่องอื่นเพิ่มด้วย"
+ },
+ {
+  "type": "Political / regulatory clash",
+  "th": "การเมือง/ขัดแย้งกับรัฐ",
+  "ex": "วันที่การเมือง ≥ 60% ของโพสต์",
+  "kind": "share",
+  "topic": "politics",
+  "min_share": 0.6,
+  "rule": "การเมือง ≥ 60% ของโพสต์ในวันนั้น (≥ 15 โพสต์)"
+ },
+ {
+  "type": "Politics-heavy yesterday",
+  "th": "เมื่อวานการเมืองเด่น",
+  "ex": "รู้ล่วงหน้า: เมื่อวานการเมือง ≥ 60%",
+  "kind": "share_prev",
+  "topic": "politics",
+  "min_share": 0.6,
+  "rule": "เมื่อวานการเมือง ≥ 60% → วัด 48h เริ่มวันนี้ (ไม่มี selection bias)"
+ },
+ {
+  "type": "Grok-heavy yesterday",
+  "th": "เมื่อวาน Grok เด่น",
+  "ex": "รู้ล่วงหน้า: เมื่อวาน Grok/xAI ≥ 30%",
+  "kind": "share_prev",
+  "topic": "grok_xai",
+  "min_share": 0.3,
+  "rule": "เมื่อวาน Grok/xAI ≥ 30% → วัด 48h เริ่มวันนี้"
+ },
+ {
+  "type": "US holiday",
+  "th": "วันหยุดสหรัฐฯ",
+  "ex": "Thanksgiving, Christmas, New Year, July 4 …",
+  "kind": "calendar",
+  "rule": "ปฏิทินวันหยุดสหรัฐฯ (ไม่มี selection bias)"
+ }
+]
