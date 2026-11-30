@@ -4,7 +4,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@1";
 
 export const TOPICS = ["politics", "grok_xai", "spacex", "tesla", "x_platform", "other", "reaction"] as const;
 export type Topic = typeof TOPICS[number];
-export type TopicRow = { id: string; topic: Topic; topic2: Topic | null; topic_conf: number | null; topic_src: "llm" | "keyword"; topic_at: string };
+export type TopicRow = { id: string; topic: Topic; topic2: Topic | null; topic_conf: number | null; topic_src: "llm" | "keyword"; topic_at: string; topic_tag: string | null };
 export type PostIn = { id: string; created_at: string; content: string | null };
 export type Usage = { requests: number; input_tokens: number; output_tokens: number };
 
@@ -47,6 +47,7 @@ Rules:
 - topic2 is a clear second topic, or "none".
 - Posts in other languages: translate first, then label.
 - conf is your confidence 0–1. When unsure, give a low conf; do not guess with high conf.
+- tag: the specific subject in 1–4 English words, Title Case (e.g. "Starship Launch", "DOGE", "UK Grooming Gangs", "Grok Imagine", "Tesla Earnings", "Election Fraud", "Free Speech"). Use the same wording every time for the same subject. For reaction posts use "Reaction".
 - Return one result per input id, with the id copied exactly.`;
 
 const SCHEMA = {
@@ -61,8 +62,9 @@ const SCHEMA = {
           topic: { type: "string", enum: [...TOPICS] },
           topic2: { type: "string", enum: [...TOPICS, "none"] },
           conf: { type: "number" },
+          tag: { type: "string" },
         },
-        required: ["id", "topic", "topic2", "conf"],
+        required: ["id", "topic", "topic2", "conf", "tag"],
         additionalProperties: false,
       },
     },
@@ -90,7 +92,7 @@ export async function llmBatch(posts: PostIn[], timeoutMs: number, retries = 0) 
   try {
     res = await c.messages.create({
       model: MODEL,
-      max_tokens: 4000,
+      max_tokens: 6000,
       system: SYSTEM,
       output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
       messages: [{ role: "user", content: JSON.stringify(input) }],
@@ -108,15 +110,17 @@ export async function llmBatch(posts: PostIn[], timeoutMs: number, retries = 0) 
     throw new LlmError("other", String(e));
   }
   const usage = { input_tokens: res.usage.input_tokens, output_tokens: res.usage.output_tokens };
+  if (res.stop_reason === "max_tokens") throw new LlmError("parse", "max_tokens reached");
   if (res.stop_reason === "refusal") throw new LlmError("refusal", `refusal ${res.stop_details?.category ?? ""}`);
   const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-  let parsed: { results?: { id: string; topic: Topic; topic2: string; conf: number }[] };
+  let parsed: { results?: { id: string; topic: Topic; topic2: string; conf: number; tag?: string }[] };
   try { parsed = JSON.parse(text); } catch { throw new LlmError("parse", `bad JSON (stop ${res.stop_reason})`); }
-  const out = new Map<string, { topic: Topic; topic2: Topic | null; conf: number }>();
+  const out = new Map<string, { topic: Topic; topic2: Topic | null; conf: number; tag: string }>();
   for (const r of parsed.results ?? []) {
     if (!(TOPICS as readonly string[]).includes(r.topic)) continue;
     const t2 = (TOPICS as readonly string[]).includes(r.topic2) && r.topic2 !== r.topic ? (r.topic2 as Topic) : null;
-    out.set(String(r.id), { topic: r.topic, topic2: t2, conf: Math.max(0, Math.min(1, Number(r.conf) || 0)) });
+    const tag = String(r.tag ?? "").replace(/\s+/g, " ").trim().slice(0, 40) || "Misc";
+    out.set(String(r.id), { topic: r.topic, topic2: t2, conf: Math.max(0, Math.min(1, Number(r.conf) || 0)), tag });
   }
   return { out, usage };
 }
@@ -152,7 +156,7 @@ export function llmState(prev: any, r: { usage: Usage; error: LlmError | null },
 export async function classifyPosts(posts: PostIn[], o: { deadline: number; useLlm: boolean; keywordOnError?: boolean; retries?: number; maxTimeout?: number }) {
   const rows: TopicRow[] = [], usage: Usage = { requests: 0, input_tokens: 0, output_tokens: 0 };
   let error: LlmError | null = null, llmOk = 0;
-  const kwRow = (p: PostIn): TopicRow => ({ id: p.id, ...keywordTopic(p.content), topic_conf: null, topic_src: "keyword", topic_at: new Date().toISOString() });
+  const kwRow = (p: PostIn): TopicRow => ({ id: p.id, ...keywordTopic(p.content), topic_conf: null, topic_src: "keyword", topic_at: new Date().toISOString(), topic_tag: null });
   for (let i = 0; i < posts.length; i += BATCH) {
     const batch = posts.slice(i, i + BATCH), left = o.deadline - Date.now();
     if (o.useLlm && !error && left > 2500) {
@@ -161,7 +165,7 @@ export async function classifyPosts(posts: PostIn[], o: { deadline: number; useL
         usage.requests++; usage.input_tokens += u.input_tokens; usage.output_tokens += u.output_tokens;
         for (const p of batch) {
           const r = out.get(p.id);
-          if (r) { rows.push({ id: p.id, topic: r.topic, topic2: r.topic2, topic_conf: r.conf, topic_src: "llm", topic_at: new Date().toISOString() }); llmOk++; }
+          if (r) { rows.push({ id: p.id, topic: r.topic, topic2: r.topic2, topic_conf: r.conf, topic_src: "llm", topic_at: new Date().toISOString(), topic_tag: r.tag }); llmOk++; }
           else rows.push(kwRow(p));
         }
         continue;
