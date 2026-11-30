@@ -9,6 +9,7 @@ export type PostIn = { id: string; created_at: string; content: string | null };
 export type Usage = { requests: number; input_tokens: number; output_tokens: number };
 
 export const MODEL = "claude-haiku-5-5";
+export const JUDGE_MODEL = "claude-sonnet-5-5";  // accuracy check only (same prompt)
 export const BATCH = 20;
 
 /* ---------- keyword rules (fallback; same rules as the web page's client-side fallback) ---------- */
@@ -85,13 +86,13 @@ function getClient() {
 }
 
 /** One request (≤ 20 posts). Throws LlmError. */
-export async function llmBatch(posts: PostIn[], timeoutMs: number, retries = 0) {
+export async function llmBatch(posts: PostIn[], timeoutMs: number, retries = 0, model: string = MODEL) {
   const c = getClient();
   const input = posts.map((p) => ({ id: p.id, text: String(p.content ?? "").slice(0, 1200) }));
   let res: Anthropic.Message;
   try {
     res = await c.messages.create({
-      model: MODEL,
+      model,
       max_tokens: 6000,
       system: SYSTEM,
       output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },

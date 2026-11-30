@@ -96,7 +96,9 @@ GitHub Action ชม.ละครั้ง ─▶ data/hourly.json, news.json, l
 - Edge Function `topics`: backfill `{"backfill":{"days":400,"limit":360,"parallel":3}}` (≤ 45 วิ/ครั้ง) · `{"usage":true}` = token สะสม · backfill ครบแล้ว 30 พ.ย.: 15,575 โพสต์, 781 request, 2.22M in / 0.99M out ≈ $0.72
 - Edge Function `labels` + ตาราง `post_labels` + RPC `label_next()` · RPC `topic_mix(hours)` (สัดส่วน + อัตราเทียบ 60 วัน)
 - หน้าเว็บ: แผงหัวข้อใช้ topic จาก DB (+ Realtime UPDATE) → keyword ฝั่งเว็บเฉพาะโพสต์ที่ยังไม่มีหมวด · "จัดหมวดโดย: LLM X% / keyword Y%" · อื่นๆ แยก Tesla / X / อื่น · ป้ายหมวดใน feed · ปุ่ม **Label posts** (สุ่มโพสต์ 90 วัน, 7 หมวด + Skip, X/200, รหัส `trades_secret`)
-- ค้าง: owner ตั้ง Vault `trades_secret` → ติดป้าย ≥ 150 → `scripts/eval_topics.ts` (accuracy + confusion LLM vs keyword)
+- ความแม่น ([reports/topic_eval_2026-11-30.md](reports/topic_eval_2026-11-30.md)): Sonnet 5.5 (prompt เดียวกัน) ตรวจ 300 โพสต์สุ่ม 90 วัน → **Haiku ตรง 87.7%** · keyword 77.0% · Haiku conf ≥ 0.7 ตรง 95% (n 220) / < 0.7 ตรง 67.5% · หมวดอ่อนสุด: other (recall 54% — Haiku มักใส่เป็น reaction / หมวดอื่น) · ≥ 85% → คง prompt เดิม · judge ใช้ไป 55k in / 19k out ≈ $0.30
+  - judge: `topics` body `{"judge":{"n":100,"parallel":5}}` → ตาราง `post_judge` (RPC `judge_next`) · สรุปผล: `python scripts/eval_topics.py` (ถ้ามีป้ายของ owner ≥ 30 จะเพิ่มส่วนเทียบป้ายจริง)
+  - Vault `trades_secret` ตั้งแล้ว 30 พ.ย. (รหัสใช้ได้แค่ตัวอักษร/ตัวเลข/`-_.` เพราะ cmd แปลงสัญลักษณ์อื่น) · ปุ่ม Label posts ใช้ได้ (ไม่บังคับ)
 
 ### ผลของอีเวนต์ต่อ 48h (ปุ่มอีเวนต์) — 2026-11-30 · [reports/event_effects_2026-11-30.md](reports/event_effects_2026-11-30.md)
 - [scripts/event_effects.py](scripts/event_effects.py) + [scripts/event_defs.json](scripts/event_defs.json) → `data/event_effects.json` (หน้าเว็บโหลดแทน SNAP.evSummary เดิมที่มี n = 2–3)
