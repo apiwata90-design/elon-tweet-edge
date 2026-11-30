@@ -1,9 +1,10 @@
 # NEXT_TASKS — Elon Tweet Edge
 
-_อัปเดต 2026-11-29 · ✅ Silence analysis (SQL + หน้าเว็บ + 🔕) · deploy แล้ว_
+_อัปเดต 2026-11-30 · ✅ #history deploy แล้ว · ✅ แผงแนวโน้มหัวข้อ (keyword)_
 
 ## ถัดไป
-0. deploy #history (migration 20261129150000_history + functions history/trades) → invoke history → เปิดหน้าเว็บ #history · owner ตั้ง Vault trades_secret ถ้าจะใช้ trade log
+0. จัดหมวดโพสต์ด้วย LLM (claude-haiku-5-5) แทน keyword (keyword = fallback) ตามสเปกของ user (30 พ.ย.): migration (posts.topic*, post_labels, RPC topic_mix) · `_shared/topic.ts` · poll จัดหมวดโพสต์ใหม่ (≤ 10 วิ) · backfill 90 วัน (แนะนำทำผ่าน Edge Function — key อยู่ใน Supabase secrets เท่านั้น) · หน้าเว็บ: แผงใช้ topic จาก DB + Realtime UPDATE, ป้ายใน feed, โหมดติดป้าย · eval หลังติดป้าย ≥ 150 · secret `ANTHROPIC_API_KEY` ตั้งแล้ว
+   - owner ตั้ง Vault trades_secret ถ้าจะใช้ trade log (และโหมดติดป้าย)
 1. ติดตาม 🔕 ครั้งแรกใน Telegram (ตลาดเหลือ < 6 ชม. + เงียบ ≥ 2 ชม.)
 2. Model v2 (silence-conditioned) คู่กับ v1 — ข้อ 4 a–f ตามสเปกของ user (29 พ.ย.): model_v1.ts / model_v2.ts, model_snapshots, agent 2x/3x × v1/v2, backtest `reports/model_v1_vs_v2_<date>.md`, scorecard · ห้ามเปลี่ยน default เป็น v2 เอง
 

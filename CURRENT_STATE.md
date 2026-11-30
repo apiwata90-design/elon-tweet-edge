@@ -1,6 +1,6 @@
 # CURRENT_STATE — Elon Tweet Edge
 
-_อัปเดตล่าสุด: 2026-11-29 · เฟส 1–3 เสร็จ · **Silence analysis** live (SQL · หน้าเว็บ · 🔕 Telegram + /status) · ถัดไป: Model v2 (silence-conditioned)_
+_อัปเดตล่าสุด: 2026-11-30 · เฟส 1–3 เสร็จ · Silence analysis live · **#history deploy แล้ว** · **แผงแนวโน้มหัวข้อ (keyword)** · ถัดไป: จัดหมวดโพสต์ด้วย LLM (secret `ANTHROPIC_API_KEY` ตั้งแล้ว 30 พ.ย.)_
 
 ## ผล backtest v2 (2026-11-27) — รายละเอียดใน [reports/backtest_v2_2026-11-27.md](reports/backtest_v2_2026-11-27.md)
 - ต้นทุนสมจริงขึ้น: half-spread ตามช่วงราคา (ตารางงานวิจัย) · fee taker r·f·(1−f) r = 0.01 (gamma `feeSchedule`, culture_fees) ทั้งซื้อ/ขาย · ห้ามซื้อนอก 5–95¢ · checkpoint ชุดเดิม
@@ -105,6 +105,15 @@ GitHub Action ชม.ละครั้ง ─▶ data/hourly.json, news.json, l
   - fidelity 5 นาทีเห็นยอดพุ่ง 69¢ (ราคารายนาทีขึ้นถึง 73¢ ตอน 18:48)
 - Edge Function `history` (cron `elon-history` ทุก 15 นาที): ตลาด 48h/7d ที่ปิดใน [now − 4.5 วัน, now + 30 ชม.] → `state.history_markets` · ราคา CLOB fidelity=5 ของ bucket ชนะ (หรือ bucket ตามยอดถ้ายังไม่ resolve) ± 2 ช่วง [T − 36 ชม., T] → price_cache แบบเติมต่อ · body `{"days":10}` ย้อนได้ถึง 10 วัน
 - Trade log: ตาราง `my_trades` (ไม่มีสิทธิ์ anon เลย) · Edge Function `trades` (list / add / delete) ตรวจรหัสกับ Vault `trades_secret` ผ่าน `trades_auth()` (ยาว ≥ 12 ตัว) · **owner ต้องตั้งรหัสเอง:** `select vault.create_secret('<รหัส>', 'trades_secret');` · รหัสเก็บใน localStorage `etxTradeKey`
+- ✅ deploy แล้ว 30 พ.ย.: migration `20261129150000_history` · functions `history` + `trades` · invoke `{"days":10}` → state.history_markets 4 ตลาด, price_cache 5 วันล่าสุด 5,336 แถว · cron `elon-history` ทำงาน · Vault `trades_secret` ยังไม่ตั้ง (owner)
+
+### หน้าเว็บ: แผง "แนวโน้มหัวข้อตอนนี้" ข้างปุ่มอีเวนต์ (#now) — 2026-11-30
+- layout: `.evrow` (ปุ่มอีเวนต์ | แผง 260–320px) · จอ ≤ 760px เรียงซ้อน · ปุ่มอีเวนต์ `white-space:nowrap` ไม่ตกบรรทัด
+- ข้อมูล: เนื้อหาโพสต์ 25 ชม. ล่าสุดแยกไว้ใน `S.tp` (`loadTopicPosts` ดึงจาก xtracker ทุกรอบ `cycle`, + Realtime INSERT ผ่าน `onLivePost`) รวมกับ `S.recent`
+- จัดหมวดด้วย keyword regex (`TOPICS`: การเมือง / Grok·xAI / SpaceX + อื่นๆ) · โพสต์ที่ตัวอักษร < 12 ตัว = สั้น/รีแอค ไม่นับในสัดส่วน · ช่วง 3 / 6 (default) / 24 ชม. (`S.topicW`)
+- สรุป: หมวดเดียว ≥ 50% · Mixed (สองหมวด ≥ 25% รวม ≥ 60%) · ปกติดี · อื่นๆ (keyword เด่น) · อัตราโพสต์เทียบค่าเฉลี่ย 60 วันช่วงเดียวกัน · หมวดเด่น ≥ 40% + อัตรา ≥ ×1.15 → ปุ่ม "แนะนำ: ติ๊ก …" อีเวนต์ที่ตรงกัน
+- อัปเดตทุก 60 วินาที + ทุกโพสต์ใหม่ · โค้ด: `classify`, `loadTopicPosts`, `renderTopic` ใน template.html
+- ทดสอบ: Chrome headless ผ่าน http server ในเครื่อง → ไม่มี console error · แผงแสดงผลจากข้อมูลจริง · ปุ่มอีเวนต์ 6 อันไม่ตกบรรทัด
 
 ### Health check (A)
 - ยอดไม่ตรงต้องเกิดซ้ำ 2 รอบติดกัน (10 นาที) ถึงจะนับเป็นปัญหา เพื่อกันกรณีโพสต์ที่เพิ่งเข้ามาฝั่งใดฝั่งหนึ่งก่อน
@@ -177,7 +186,8 @@ for f in .cache/backtest/sql/*.sql; do npx supabase db query --remote --yes -f "
 
 ## ค้าง / ถัดไป
 - ข้อ D (latency) ยังไม่เห็นข้อความจริงจาก poll ตัวใหม่ เพราะยังไม่มีโพสต์ใหม่ขณะที่ตลาดเหลือ < 6 ชม. → เช็กที่ข้อความ ⏱/🔔 ถัดไป
-- deploy #history: `npx supabase db push --remote` (migration history) + `functions deploy history trades` → `select private.invoke_fn('history')`
+- owner ตั้ง Vault `trades_secret` ถ้าจะใช้ trade log ใน #history
+- จัดหมวดโพสต์ด้วย LLM (Haiku) แทน keyword → รายละเอียดใน [NEXT_TASKS.md](NEXT_TASKS.md)
 - ดูข้อความ 🔕 จริงครั้งแรก (ตลาด 48h 28–30 พ.ย. ปิด 1 ธ.ค. 00:00 ICT)
 - เฟส 3 paper trading live / Model v2 → รายละเอียดใน [NEXT_TASKS.md](NEXT_TASKS.md)
 - ✅ GitHub Action `hourly-data` รันตาม schedule แล้ว (มี commit `data: hourly update` 25–27 พ.ย.)

@@ -47,6 +47,16 @@ tr.lvm1 td{background:light-dark(#fbe1de,#3b1e1c)}tr.lvm2 td{background:light-da
 .sw.lv2{background:#1e8e3e}.sw.lv1{background:#7cc68d}.sw.lv0{background:#e6c440}.sw.lvm1{background:#ec8f86}.sw.lvm2{background:#c5352b}
 .pos{color:var(--acc);font-weight:600}.neg{color:var(--mut)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:0 12px;min-height:44px;background:var(--card);font-size:14px;cursor:pointer}
+.evrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,320px);gap:16px;align-items:start;margin:10px 0}
+@media(max-width:760px){.evrow{grid-template-columns:minmax(0,1fr)}}
+.chips label{white-space:nowrap}
+.topic{padding:12px 14px}.topic h4{margin:0;font-size:13px;font-weight:500;color:var(--mut)}
+.topic .st{font:600 20px/1.2 Geist,"IBM Plex Sans Thai",sans-serif;margin:2px 0 8px}
+.topic .row{display:grid;grid-template-columns:84px minmax(0,1fr) 40px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.topic .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.topic .bar i{display:block;height:100%;border-radius:4px}
+.topic .tw{display:flex;gap:4px;margin:6px 0 2px}.topic .tw button{min-height:30px;font-size:12px;padding:0 8px}
+.topic .tw button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.topic .sug{min-height:34px;font-size:13px;margin-top:6px;width:100%}
 .chips input{min-height:0;padding:0;width:18px;height:18px;flex:none;accent-color:var(--acc)}
 .ctrl{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:10px 0}.ctrl label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
 .ctrl input[type=number]{width:110px}
@@ -82,8 +92,11 @@ html{scroll-padding-top:56px}
   <div class="read" id="readout"></div>
   <div class="card"><div class="fig" id="figScale"><svg></svg></div>
   <p class="sm mut">แท่งดำ = ความน่าจะเป็นจากโมเดล · ขีดส้ม = ราคา Yes ในตลาด (ask) · แท่งที่ดำสูงกว่าขีดส้ม = ตลาดอาจตั้งราคาต่ำไป</p></div>
-  <div class="ctrl">
+  <div class="evrow">
     <div><div class="sm mut" style="margin-bottom:4px">ปรับตามอีเวนต์ที่จะเกิดในช่วงที่เหลือ (ค่าเฉลี่ยผลต่อ 48h จากอดีต)</div><div class="chips" id="chips"></div></div>
+    <aside class="card topic" id="topic" aria-label="แนวโน้มหัวข้อโพสต์"></aside>
+  </div>
+  <div class="ctrl">
     <label>ปรับเอง (± โพสต์)<input type="number" id="boost" value="0" step="1"></label>
     <label>น้ำหนักแนวโน้ม 7 วัน (0–1)<input type="number" id="wgt" value="0.5" min="0" max="1" step="0.1"></label>
     <label>เกณฑ์ edge (pp)<input type="number" id="thr" value="5" min="1" step="1"></label>
@@ -659,6 +672,39 @@ function drawPaper(){const{s,W,H}=svgBox('#figPaper');if(!W)return;const rows=PA
   labs.sort((a,b)=>a.y-b.y);for(let i=1;i<labs.length;i++)labs[i].y=Math.max(labs[i].y,labs[i-1].y+14);
   for(const l of labs)g+=T(W-pr+6,l.y+4,l.t,'start',l.c,12);s.innerHTML=g}
 
+
+/* ---------- แนวโน้มหัวข้อโพสต์ (keyword rules บนเนื้อหาโพสต์ล่าสุด) ---------- */
+const TOPICS=[
+ {k:'pol',th:'การเมือง',ev:'Political / regulatory clash',re:/\b(usaid|doge|democrat|republican|gop|trump|biden|harris|vote|voting|election|senate|congress|govern|judge|court|epstein|soros|leftists?|the left\b|radical left|woke|dei|immigra|illegal|border|migrant|censor|free speech|legacy media|washington post|new york times|nyt|cnn|msnbc|journalists?|propaganda|fraud|regime|europe|eu\b|uk\b|britain|starmer|germany|afd|communis|socialis|racis|white people|genocide|police|crime|tax(es)?|nato|ukraine|russia|china|iran|israel|gaza)/i},
+ {k:'grok',th:'Grok / xAI',ev:'Product launch (Musk co.)',re:/\b(grok|xai|x\.ai|imagine|grokbot|grok bot|bot\b|ai\b|a\.i\.|agi|llm|ai models?|language models?|openai|chatgpt|gpt|claude|anthropic|gemini|superintelligen|artificial intelligence|colossus|neural|agent|coding|vibe.?cod)/i},
+ {k:'spx',th:'SpaceX',ev:'Starship launch',re:/\b(spacex|starship|starlink|falcon|rocket|launch|orbit|mars|moon|booster|raptor|super heavy|chopsticks?|tower catch|spcx|satellite|nasa)/i},
+];
+const OTHER={k:'oth',th:'อื่นๆ'};
+function classify(c){const t=String(c||'').replace(/https?:\S+/g,'').trim();if(t.replace(/[^\p{L}\p{N}]/gu,'').length<12)return'short';
+  let best=null,bs=0;for(const tp of TOPICS){const m=t.match(new RegExp(tp.re.source,'gi'));const n=m?m.length:0;if(n>bs){bs=n;best=tp.k}}return best||'oth'}
+const OTHER_KW=/\b(tesla|fsd|robotaxi|optimus|cybertruck|model [3ysx]|neuralink|boring|𝕏|x\.com|twitter)/i;
+S.tp=new Map();
+async function loadTopicPosts(){try{const now=Date.now(),j=await getJSON(`${XT}/users/elonmusk/posts?platform=X&startDate=${new Date(now-25*HR).toISOString()}&endDate=${new Date(now+HR).toISOString()}`);
+  for(const p of j.data||[])S.tp.set(p.id,{t:Date.parse(p.createdAt),c:String(p.content||'').slice(0,300)});for(const[id,p]of S.tp)if(p.t<now-26*HR)S.tp.delete(id)}catch(e){}}
+function renderTopic(){const el=$('#topic');if(!el)return;const now=NOW(),W=(S.topicW||6)*HR;
+  const src=new Map([...S.recent,...S.tp]);const ps=[...src.values()].filter(p=>p.t<now&&p.t>=now-W);const cnt={pol:0,grok:0,spx:0,oth:0,short:0};let oKw={};
+  for(const p of ps){const c=classify(p.c);cnt[c]++;if(c==='oth'){const m=String(p.c).match(OTHER_KW);if(m){const k=m[1].toLowerCase();oKw[k]=(oKw[k]||0)+1}}}
+  const lab=ps.length-cnt.short,rows=[...TOPICS,OTHER].map(tp=>({...tp,n:cnt[tp.k],sh:lab?cnt[tp.k]/lab:0})).sort((a,b)=>b.sh-a.sh);
+  let typ=0;if(cache.R){for(let k=1;k<=60;k++)typ+=cache.R(now-W-k*DAY,now-k*DAY);typ/=60}const rate=typ?ps.length/typ:1;
+  const top=rows[0],sec=rows[1];let st,cls='';
+  if(lab<5)st=ps.length?`ข้อมูลน้อย (${ps.length} โพสต์)`:'เงียบ ไม่มีโพสต์';
+  else if(top.sh>=.5&&top.k!=='oth'){st=top.th;cls='hot'}
+  else if(top.sh>=.25&&sec.sh>=.25&&top.sh+sec.sh>=.6){st=`Mixed (${top.th} + ${sec.th})`;cls='hot'}
+  else if(top.sh<.4&&rate>=.7&&rate<=1.3)st='ปกติดี';
+  else if(top.k==='oth'&&top.sh>=.5){const kw=Object.entries(oKw).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]).join(', ');st='อื่นๆ'+(kw?` (${kw})`:'')}
+  else st=`Mixed (${rows.filter(r=>r.sh>=.2).map(r=>r.th).join(' + ')||top.th})`;
+  const dom=TOPICS.find(t=>t.k===top.k&&top.sh>=.4&&rate>=1.15&&lab>=5);const evRow=dom&&EVT.find(e=>e.type===dom.ev);
+  el.innerHTML=`<h4>แนวโน้มหัวข้อตอนนี้ · ${ps.length} โพสต์ใน ${S.topicW||6} ชม.</h4>
+   <div class="st" style="color:${cls?'var(--acc)':'var(--ink)'}">${esc(st)}</div>
+   ${rows.map((r,i)=>`<div class="row"><span>${esc(r.th)}</span><div class="bar"><i style="width:${Math.round(r.sh*100)}%;background:${i===0&&r.sh>=.4?'var(--acc)':'#f2b705'}"></i></div><span class="num" style="text-align:right;${i===0&&r.sh>=.4?'color:var(--acc);font-weight:600':''}">${Math.round(r.sh*100)}%</span></div>`).join('')}
+   <div class="sm mut">อัตราโพสต์ ×${rate.toFixed(2)} ของปกติช่วงเดียวกัน · ไม่นับโพสต์สั้น/รีแอค ${cnt.short}</div>
+   <div class="tw" role="group" aria-label="ช่วงเวลา">${[3,6,24].map(h=>`<button data-h="${h}" aria-pressed="${(S.topicW||6)===h}">${h} ชม.</button>`).join('')}</div>
+   ${evRow&&!S.ev.has(dom.ev)?`<button class="sug" data-ev="${esc(dom.ev)}">แนะนำ: ติ๊ก "${esc(evRow.th)}" (${evRow.d48>0?'+':''}${Math.round(evRow.d48)}/48h)</button>`:''}`}
 /* ---------- data refresh ---------- */
 async function loadTrackings(){if(S.live){try{const u=await getJSON(`${XT}/users/elonmusk?platform=X`);const now=Date.now();
    S.tr=u.data.trackings.filter(t=>t.isActive&&Date.parse(t.endDate)>now&&t.marketLink).map(t=>({id:t.id,title:t.title,short:shortTitle(t.title),s:Date.parse(t.startDate),e:Date.parse(t.endDate),slug:t.marketLink.split('/').filter(Boolean).pop()})).sort((a,b)=>a.e-b.e);return}catch(e){S.live=false}}
@@ -671,13 +717,13 @@ async function loadSide(){try{const j=await getJSON('data/news.json',8000);S.new
   try{const j=await getJSON('data/launches.json',8000);S.launches=j.items||[]}catch(e){try{const j=await getJSON(`${LL}/launch/upcoming/?search=starship&limit=6`);S.launches=(j.results||[]).map(r=>({d:r.net,t:r.name+(r.status?.abbrev?` · ${r.status.abbrev}`:''),type:'Starship launch',est:r.status?.abbrev!=='Go'}))}catch(e){}}
   store.set('etxLL',{t:Date.now(),v:S.launches})}
 function compute(){const h=series();cache.h=h;cache.R=mkR(h);cache.daily=daily(h)}
-function renderAll(){compute();renderTabs();nowcast();renderAvg();drawTime();drawMon();anomalies();drawDay();renderEvents();renderToday();renderSilence();renderFeed();setStat()}
+function renderAll(){compute();renderTabs();nowcast();renderAvg();drawTime();drawMon();anomalies();drawDay();renderEvents();renderToday();renderSilence();renderTopic();renderFeed();setStat()}
 function setStat(){$('#dot').className='dot'+(S.live?' live':'');$('#stat').textContent=S.live?`LIVE${RT.on?' · REALTIME':''} · อัปเดต ${fICT.format(new Date(S.last||Date.now()))} ICT`:`SNAPSHOT · ${fICT.format(new Date(Date.parse(SNAP.snapTime)))} ICT`}
 let timer;async function cycle(full){clearTimeout(timer);$('#stat').textContent='กำลังดึงข้อมูล…';
-  try{S.live=true;if(full)await tryHourlyFile();await refreshPosts();S.last=Date.now()}catch(e){S.live=false}
+  try{S.live=true;if(full)await tryHourlyFile();await refreshPosts();await loadTopicPosts();S.last=Date.now()}catch(e){S.live=false}
   if(full||!S.tr.length){const prev=curMarket()?.slug;await loadTrackings();const k=S.tr.findIndex(m=>m.slug===prev);S.sel=k>=0?k:Math.max(0,S.tr.findIndex(m=>m.s<=NOW()))}await loadPrices(curMarket());if(full)await loadSide();renderAll();
   timer=setTimeout(()=>cycle(false),S.set.refresh*6e4)}
-let tick=0;setInterval(()=>{const m=curMarket(),el=$('#cd');if(m&&el)el.textContent=fmtLeft(Math.max(0,m.e-NOW()));tick++;if(S.live&&tick%3600===0)cycle(true);if(tick%60===0&&cache.R){renderToday();renderSilence()}
+let tick=0;setInterval(()=>{const m=curMarket(),el=$('#cd');if(m&&el)el.textContent=fmtLeft(Math.max(0,m.e-NOW()));tick++;if(S.live&&tick%3600===0)cycle(true);if(tick%60===0&&cache.R){renderToday();renderSilence();renderTopic()}
   const sc=$('#silClock');if(sc&&SIL.lp)sc.textContent=fmtSil(Math.max(0,NOW()-SIL.lp))},1000);
 
 /* ---------- realtime (Supabase) + fast prices ----------
@@ -689,7 +735,7 @@ async function startRealtime(){if(RT.ch||!SB_KEY||SB_KEY.startsWith('__'))return
    RT.ch=sb.channel('posts-live').on('postgres_changes',{event:'INSERT',schema:'public',table:'posts'},e=>onLivePost(e.new))
     .subscribe(st=>{const on=st==='SUBSCRIBED';if(on&&RT.ever&&!RT.on&&S.live)cycle(false);if(on)RT.ever=true;RT.on=on;setStat()})}
   catch(e){RT.on=false;setStat()}}
-function onLivePost(p){const t=Date.parse(p?.created_at);if(!p?.id||!(t>=S.fz)||S.recent.has(p.id))return;
+function onLivePost(p){const t=Date.parse(p?.created_at);if(p?.id&&t)S.tp.set(p.id,{t,c:String(p.content||'').slice(0,300)});if(!p?.id||!(t>=S.fz)||S.recent.has(p.id))return;
   S.recent.set(p.id,{t,c:String(p.content||'').slice(0,300)});save();S.last=Date.now();if(cache.h)renderAll();
   if(S.set.alert&&Date.now()-t<15*6e4)notifyPost(p)}
 function notifyPost(p){const m=curMarket();beep();if(!('Notification'in window)||Notification.permission!=='granted')return;
@@ -706,6 +752,7 @@ $('#tabs').addEventListener('click',async e=>{const b=e.target.closest('button')
 $('#tw').innerHTML=[30,90,365].map(d=>`<button aria-pressed="${d===S.tw}" data-d="${d}">${d} วัน</button>`).join('');
 $('#tw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.tw=+b.dataset.d;[...$('#tw').children].forEach(x=>x.setAttribute('aria-pressed',x===b));drawTime()});
 $('#chips').addEventListener('change',e=>{const v=e.target.value;e.target.checked?S.ev.add(v):S.ev.delete(v);nowcast()});
+$('#topic').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.h){S.topicW=+b.dataset.h;renderTopic()}else if(b.dataset.ev){S.ev.add(b.dataset.ev);renderEvents();nowcast();renderTopic()}});
 for(const[id,k]of[['#boost','boost'],['#wgt','w'],['#thr','thr']])$(id).addEventListener('change',e=>{S.set[k]=+e.target.value||0;save();nowcast()});
 $('#refresh').addEventListener('change',e=>{S.set.refresh=+e.target.value;save();cycle(false)});
 $('#btnNow').addEventListener('click',()=>cycle(true));
