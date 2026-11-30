@@ -644,12 +644,12 @@ const LB_URL=`${SB_URL}/functions/v1/labels`,LB_GOAL=200;
 const LB_OPTS=[['politics','Politics'],['grok_xai','Grok/xAI'],['spacex','SpaceX'],['tesla','Tesla'],['x_platform','X platform'],['other','Other'],['reaction','Reaction']];
 async function lbCall(body){const r=await fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY},body:JSON.stringify({secret:store.get('etxTradeKey')||'',...body})});
   const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw new Error(j.error||String(r.status));return j}
-function lbRender(j,msg){const p=j?.post||null;S.lbPost=p;
+function lbRender(j,msg,askKey){const p=j?.post||null;S.lbPost=p;
   $('#lbDlg').innerHTML=`<div style="display:flex;align-items:center;gap:8px"><b>ติดป้ายโพสต์</b><span class="mut sm">${j?`${j.labeled}/${LB_GOAL}`:''}</span><button data-x="1" style="margin-left:auto;min-height:32px">Close</button></div>`+
-   (store.get('etxTradeKey')?'':`<div class="ctrl"><label>รหัส (trades_secret)<input type="password" id="lbKey" autocomplete="off"></label><button data-k="1">Save key</button></div>`)+
+   (store.get('etxTradeKey')&&!askKey?'':`<div class="ctrl"><label>รหัส (trades_secret)<input type="password" id="lbKey" autocomplete="off"></label><button data-k="1">Save key</button></div>`)+
    (p?`<p class="sm mut" style="margin:8px 0 0">${fICT.format(new Date(Date.parse(p.created_at)))} ICT · สุ่มจาก 90 วันล่าสุด</p><div class="lbp">${esc(p.content||'')}</div><div class="lbb">${LB_OPTS.map(([v,l])=>`<button data-l="${v}">${l}</button>`).join('')}<button data-s="1">Skip</button></div>`:(j?'<p>ติดป้ายครบทุกโพสต์ใน 90 วันแล้ว</p>':''))+
    `<p class="sm mut" id="lbMsg">${esc(msg||'')}</p>`}
-async function lbNext(msg){try{lbRender(await lbCall({action:'next'}),msg)}catch(e){lbRender(null,'โหลดไม่ได้: '+(String(e).includes('unauthorized')?'รหัสไม่ถูกต้อง (ตั้ง Vault trades_secret ก่อน)':e.message))}}
+async function lbNext(msg){try{lbRender(await lbCall({action:'next'}),msg)}catch(e){const bad=String(e).includes('unauthorized');lbRender(null,'โหลดไม่ได้: '+(bad?'รหัสไม่ตรงกับ Vault trades_secret — ใส่รหัสใหม่แล้วกด Save key':e.message),bad)}}
 function lbOpen(){const k=!!store.get('etxTradeKey');lbRender(null,k?'กำลังโหลด…':'ใส่รหัส trades_secret (รหัสเดียวกับบันทึกเทรด) แล้วกด Save key');$('#lbDlg').showModal();if(k)lbNext()}
 $('#lbDlg').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.x){$('#lbDlg').close();return}
