@@ -6,11 +6,12 @@
 // Body: {"force":true} ignore the 4 h window · {"simulate":"reason"} inject a fake problem (testing)
 // LLM topic classifier (always, not only in the 4 h window): state.topic_llm.down (written by poll / topics) →
 //   "⚠️ LLM จัดหมวดโพสต์ใช้ไม่ได้" once · back up → "✅ LLM จัดหมวดโพสต์กลับมาใช้ได้" · {"simulate_llm":"reason"} = test
+// book_snap (forward plan, always): 48h market in final 6 h + no orderbook_snapshots insert > 5 min → ⚠️ once / ✅ back · {"simulate_book":"reason"}
 import {
   esc, fmtMin, GM, HR, internalAuth, iso, json, loadState, Market, MIN, officialCount, saveState, sb, shortTitle, telegram, th, XT,
 } from "../_shared/common.ts";
 
-const WINDOW = 4 * HR, POLL_MAX_AGE = 3 * MIN;
+const WINDOW = 4 * HR, POLL_MAX_AGE = 3 * MIN, BOOK_WINDOW = 6 * HR, BOOK_MAX_AGE = 5 * MIN;
 
 async function status(url: string) {
   try {
@@ -18,6 +19,36 @@ async function status(url: string) {
     await r.body?.cancel();
     return r.status;
   } catch (e) { return `ไม่ตอบ (${(e as Error).name})`; }
+}
+
+/** book_snap (forward plan): a 48h market in its final 6 h with no orderbook_snapshots insert for > 5 min →
+ *  "⚠️ book_snap ไม่ได้บันทึก order book" once · back → "✅ book_snap กลับมาบันทึก (ขาดไป X นาที)" · {"simulate_book":"reason"} = test */
+// deno-lint-ignore no-explicit-any
+async function bookCheck(markets: Market[], h: Record<string, any>, now: number, body: any) {
+  const live = markets.filter((m) => m.s <= now && m.e > now && m.e - now <= BOOK_WINDOW && Math.abs(m.e - m.s - 48 * HR) <= 2 * HR);
+  const why: string[] = [];
+  if (body?.simulate_book) why.push(`จำลอง: ${String(body.simulate_book).slice(0, 80)}`);
+  for (const m of live) {
+    const { data, error } = await sb.from("orderbook_snapshots").select("ts").eq("event_slug", m.slug)
+      .order("ts", { ascending: false }).limit(1).maybeSingle();
+    if (error) { why.push(`อ่าน orderbook_snapshots ไม่ได้: ${error.message}`); continue; }
+    const age = data ? now - Date.parse(data.ts) : Infinity;
+    if (age > BOOK_MAX_AGE) why.push(`${esc(shortTitle(m.title))}: ไม่มี snapshot มา ${data ? fmtMin(age) : "?"} นาที`);
+  }
+  const down = why.length > 0;
+  let sent: string | null = null;
+  if (down && !h.book_down) {
+    sent = `⚠️ <b>book_snap ไม่ได้บันทึก order book</b> (ช่วง 6 ชม. สุดท้าย): ${why.join(" · ")}\n${th(now)} (เวลาไทย)`;
+    h.book_since = now;
+  } else if (!down && h.book_down) {
+    sent = `✅ <b>book_snap กลับมาบันทึก</b> (ขาดไป ${Math.max(1, Math.round((now - (h.book_since ?? now)) / MIN))} นาที)\n${th(now)} (เวลาไทย)`;
+    h.book_since = null;
+  }
+  if (sent) {
+    await telegram(sent);
+    h.book_down = down;
+    await saveState({ health: h });
+  }
 }
 
 Deno.serve(async (req) => {
@@ -46,6 +77,7 @@ Deno.serve(async (req) => {
       await saveState({ health: h });
     }
     const markets: Market[] = st.markets ?? [];
+    await bookCheck(markets, h, now, body);
     const open = markets.filter((m) => m.s <= now && m.e > now).sort((a, b) => a.e - b.e);
     const inWindow = open.some((m) => m.e - now < WINDOW);
     if (!inWindow && !h.down && !body?.force) return json({ ok: true, skipped: "no market < 4h" });

@@ -171,6 +171,11 @@ html{scroll-padding-top:56px}
     <div class="fig" id="figFcv" style="min-height:300px"><svg></svg></div>
     <p class="sm mut" id="fcvNote"></p>
   </div>
+  <div class="card" id="silence-risk" style="margin-top:16px"><h3>ความเสี่ยงช่วงเงียบ</h3>
+    <p class="sm"><b>ใช้บริหารความเสี่ยง ไม่ใช่สัญญาณซื้อ (ทดสอบแล้วตลาดใส่ข้อมูลนี้ในราคาแล้ว)</b></p>
+    <div class="read" id="srRead"></div>
+    <p class="sm mut" id="srNote"></p>
+  </div>
   <div class="card" id="silCard" style="margin-top:16px"><h3>ช่วงเงียบ</h3>
     <p class="mut sm">ช่วงเงียบ = เวลาระหว่างโพสต์ที่นับได้ 2 โพสต์ติดกัน (ตาราง posts ตั้งแต่ พ.ย. 2025) · เวลาไทย (ICT) · P(ไม่โพสต์อีกจนปิด) = ในอดีต ช่วงเงียบที่ยาวถึงตอนนี้แล้ว มีกี่ % ที่ยาวต่อไปจนถึงเวลาปิดตลาด (เลือกช่วงเงียบที่เริ่มในช่วง 3 ชม. เดียวกันก่อน ถ้ามีตัวอย่าง ≥ 30)</p>
     <div class="read" id="silRead"></div>
@@ -479,7 +484,29 @@ function silP(st,lp,now,close,minN=30){const y=Math.max(0,(now-lp)/HR),r=Math.ma
     const res={p:r<=0?1:Math.min(1,survAt(a,y+r,st.surv_step_min,st.surv_cap_h)/n),n,w,slot,enough:n>=minN};if(res.enough)return res;if(!best||n>best.n)best=res}return best}
 function lastPostT(){const now=NOW(),a=[...S.recent.values()].reduce((m,p)=>p.t<now?Math.max(m,p.t):m,0),b=SIL.st?.last_post?Date.parse(SIL.st.last_post):0;
   return Math.max(a,b<now?b:0)||(cache.h?lastFromBins(cache.h):0)}
-function renderSilence(){const st=SIL.st,el=$('#silRead');
+/* ---------- ความเสี่ยงช่วงเงียบ (#silence-risk): data/silence_risk_v3.json · R4 = P(ช่วงเงียบตอนนี้คร่อม 12:00 ET ถัดไป) · R5 = P(มีโพสต์ใน 1 ชม.) ---------- */
+let SR=null;
+const etOff=ms=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'}).formatToParts(new Date(ms)).map(x=>[x.type,x.value]));
+  return Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute,+p.second)-Math.floor(ms/1e3)*1e3};
+function nextCloseET(now){const o=etOff(now),w=new Date(now+o);let t=Date.UTC(w.getUTCFullYear(),w.getUTCMonth(),w.getUTCDate(),12);t-=etOff(t-o);if(t<=now){const n=Date.UTC(w.getUTCFullYear(),w.getUTCMonth(),w.getUTCDate()+1,12);t=n-etOff(n-o)}return t}
+const srReg=now=>etOff(now)===-4*HR?'dst':'std';
+const srBin=r=>r<1?'0-1h':r<2?'1-2h':r<4?'2-4h':r<6?'4-6h':r<10?'6-10h':null;
+function renderSilRisk(){const el=$('#srRead');if(!el)return;
+  if(!SR){el.innerHTML='<div><span>ความเสี่ยงช่วงเงียบ</span><b>—</b><span>กำลังโหลด…</span></div>';return}
+  const now=NOW(),lp=lastPostT(),y=lp?(now-lp)/HR:0,close=nextCloseET(now),r=(close-now)/HR,reg=srReg(now);
+  const regT=reg==='dst'?'ฤดูร้อนสหรัฐฯ (DST · ปิด 23:00 ICT)':'เวลามาตรฐานสหรัฐฯ (ปิด 00:00 ICT)';
+  const tile=(lab,val,sub,thin)=>`<div${thin?' style="color:var(--mut)"':''}><span>${lab}</span><b>${val}</b><span>${sub}</span></div>`;
+  const base=tile('เงียบมาแล้ว',lp?fmtSil(now-lp):'—',lp?`โพสต์ล่าสุด ${fICT.format(new Date(lp))}`:'')+tile('ชม. ที่เหลือถึง 12:00 ET',r.toFixed(1)+' ชม.',`ปิด ${fICT.format(new Date(close))} · ${regT}`);
+  if(!lp||y<2){el.innerHTML=tile('สถานะ','ยังไม่ถือเป็นช่วงเงียบ','เงียบ < 2 ชม.')+base;$('#srNote').textContent='';return}
+  const row=[8,6,4,3,2].find(h=>h<=y),bin=srBin(r),c=bin?SR.R4?.[`silent_${row}h`]?.[reg]?.[bin]:null;
+  const r5k=Math.min(10,Math.floor(y)),r5=SR.R5?.[reg]?.[`${r5k}h`];
+  const low=n=>n<20?' · ข้อมูลน้อย':'';
+  const t4=c?tile('P(ช่วงเงียบนี้คร่อม close)',c.p.toFixed(0)+'%',`แถว เงียบ ≥ ${row} ชม. · เหลือ ${bin.replace('h',' ชม.')} · n ${c.n}${low(c.n)}`,c.n<20)
+    :tile('P(ช่วงเงียบนี้คร่อม close)','—',`เหลือ ${r.toFixed(1)} ชม. (> 10 ชม.) ไม่มีในตาราง`,true);
+  const t5=r5?tile('P(มีโพสต์ใน 1 ชม.)',r5.p_post_next_1h.toFixed(0)+'%',`เงียบ ≥ ${r5k} ชม. · n ${r5.n}${low(r5.n)}`,r5.n<20):tile('P(มีโพสต์ใน 1 ชม.)','—','',true);
+  el.innerHTML=t4+t5+base;
+  $('#srNote').textContent=`ที่มา: ${SR.source||'silence_risk_v3.json'} · R4 = ในอดีต ช่วงเงียบที่ยาวถึงแถวนี้แล้วตอนเหลือเวลาเท่านี้ มีกี่ % ที่เงียบต่อจนเลย 12:00 ET · สีเทา = n < 20`}
+function renderSilence(){renderSilRisk();const st=SIL.st,el=$('#silRead');
   if(!st){el.innerHTML=`<div><span>ช่วงเงียบ</span><b>—</b><span>${SIL.err?'โหลดไม่ได้: '+esc(SIL.err):'กำลังโหลด…'}</span></div>`;return}
   const now=NOW(),lp=lastPostT(),y=lp?(now-lp)/HR:0,k=lp?slotOfT(lp):null;SIL.lp=lp;
   const sl=(st.slots?.['90']||[]).find(x=>x.slot===k),p75=sl?.p75,over=!!(lp&&p75!=null&&y>p75);
@@ -870,6 +897,7 @@ $('#btnNow').addEventListener('click',()=>cycle(true));
 $('#slotTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.slotW=+b.dataset.w;renderToday()});
 $('#btnAlert').addEventListener('click',async()=>{S.set.alert=!S.set.alert;if(S.set.alert){beep();if('Notification'in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch(e){}}}save();setAlertBtn()});
 for(const id of['#figScale','#figHour','#figDow','#figMon','#figDay','#figToday','#figPaper','#figSilMon'])ro.observe($(id));
+getJSON('data/silence_risk_v3.json',8000).then(j=>{SR=j;renderSilRisk()}).catch(()=>{});
 loadSilence().then(()=>{if(HIST.posts)renderHist()});setInterval(()=>{if(!document.hidden)loadSilence()},15*6e4);
 ro.observe($('#figHistTl'));setInterval(()=>{if(!document.hidden&&cache.R)loadHist()},15*6e4);
 $('#paperTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;PAPER.mode=b.dataset.m;renderPaper();refreshPaper()});

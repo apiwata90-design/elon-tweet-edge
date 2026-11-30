@@ -4,6 +4,7 @@
 // 3) Telegram: (a) first post after ≥3 h silence (b) every new post while a market has < 6 h left
 //    every post line shows latency: posted → imported by xtracker → sent
 // 4) Telegram 🔕: market < 6 h left and silent ≥ 2 h → P(no post until close) from silence_stats() (resend on ≥ 10pp change)
+// 5) Telegram 🔕 ความเสี่ยงช่วงเงียบ (_shared/silrisk.ts): P(silence spans next 12:00 ET) ≥ 40%, n ≥ 20, ≤ 6 h before close → once per silence + 🔔 when it ends
 // 5) topics: unlabeled or keyword-labeled posts of the last 48 h → claude-haiku-5-5, ≤ 40 per call, ≤ 7 s;
 //    API error → keyword label · after an error the LLM is skipped for 5 min (state.topic_llm, read by "health")
 // Body {"test":true} → Telegram test · {"backfill":{"from":ISO,"to":ISO}} → upsert one window of posts (no alerts)
@@ -12,6 +13,7 @@ import {
   Market, MIN, officialCount, pp, saveState, sb, shortTitle, silenceLine, telegram, th, XT,
 } from "../_shared/common.ts";
 import { silP } from "../_shared/silence.ts";
+import { silRisk } from "../_shared/silrisk.ts";
 import { classifyPosts, llmState, saveTopicRows } from "../_shared/topic.ts";
 
 const TOPIC_BUDGET_MS = 7_000, TOPIC_MAX = 40, LLM_COOLDOWN_MS = 5 * MIN;
@@ -90,7 +92,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, backfill: { from: iso(from), to: iso(to), fetched: api.length, inserted: ids.size } });
     }
 
-    const st = await loadState(["last_post_at", "last_market_poll", "markets", "alerted_ids", "mid_hist", "jump_alerted", "silence_alerted", "topic_llm"]);
+    const st = await loadState(["last_post_at", "last_market_poll", "markets", "alerted_ids", "mid_hist", "jump_alerted", "silence_alerted", "topic_llm", "silrisk"]);
     const firstRun = st.last_post_at == null;
     const patch: Record<string, unknown> = {};
 
@@ -177,6 +179,25 @@ Deno.serve(async (req) => {
         }
         patch.silence_alerted = next;
       } catch (e) { out.silence_error = String(e); }
+    }
+
+    // 5) ความเสี่ยงช่วงเงียบ (forward plan Phase 2): once per silence when P(spans next 12:00 ET) ≥ 40% and n ≥ 20
+    //    within the final 6 h before that close · follow-up when the silence ends (new post)
+    if (lastPost && !firstRun) {
+      const sr0 = st.silrisk as { lp: number } | null | undefined;
+      if (sr0?.lp && lastPost > sr0.lp) {
+        msgs.push(`🔔 <b>ช่วงเงียบจบแล้ว</b> · เงียบไป <b>${((lastPost - sr0.lp) / HR).toFixed(1)} ชม.</b> (${th(sr0.lp)} → ${th(lastPost)})`);
+        patch.silrisk = null;
+      } else if (sr0?.lp !== lastPost) {
+        const k = silRisk(lastPost, now);
+        if (k.p != null && k.n != null && k.p >= 40 && k.n >= 20 && k.r <= 6) {
+          msgs.push(`🔕 <b>ความเสี่ยงช่วงเงียบ</b> · เงียบมา <b>${k.y.toFixed(1)} ชม.</b> · เหลือ ${k.r.toFixed(1)} ชม. ถึง 12:00 ET (${th(k.close)})\n` +
+            `P(ช่วงเงียบนี้คร่อม close) = <b>${k.p.toFixed(0)}%</b> (n ${k.n}, แถว ≥ ${k.row} ชม. · ${k.bin} · ${k.reg})` +
+            (k.p5 != null ? ` · P(มีโพสต์ใน 1 ชม.) = ${k.p5.toFixed(0)}% (n ${k.n5})` : "") +
+            `\n<i>ใช้บริหารความเสี่ยง ไม่ใช่สัญญาณซื้อ (ทดสอบแล้วตลาดใส่ข้อมูลนี้ในราคาแล้ว)</i>`);
+          patch.silrisk = { lp: lastPost, at: now, p: k.p, n: k.n };
+        }
+      }
     }
 
     const errs: string[] = [];

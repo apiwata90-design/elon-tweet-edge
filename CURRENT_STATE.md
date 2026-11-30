@@ -1,6 +1,6 @@
 # CURRENT_STATE — Elon Tweet Edge
 
-_อัปเดตล่าสุด: 2026-11-30 · เฟส 1–3 เสร็จ · Silence analysis live · **#history deploy แล้ว** · **แผงแนวโน้มหัวข้อ (keyword)** · **การ์ดคาดการณ์ vs จริง** · ปุ่มเป็นภาษาอังกฤษ (กติกาในหัวข้อ "กติกาตั้งชื่อปุ่ม") · **จัดหมวดโพสต์ด้วย LLM** (backfill ครบ) · **ปุ่มอีเวนต์จากข้อมูลจริง (ค่ากลาง + p10–p90)** · ถัดไป: ติดป้าย ≥ 150 → eval_topics_
+_อัปเดตล่าสุด: 2026-12-01 · **Forward plan Phase 0–2 live (order book + ความเสี่ยงช่วงเงียบ) · Phase 3 รอ backtest.py ของ edge PLAN-1** · เฟส 1–3 เสร็จ · Silence analysis live · **#history deploy แล้ว** · **แผงแนวโน้มหัวข้อ (keyword)** · **การ์ดคาดการณ์ vs จริง** · ปุ่มเป็นภาษาอังกฤษ (กติกาในหัวข้อ "กติกาตั้งชื่อปุ่ม") · **จัดหมวดโพสต์ด้วย LLM** (backfill ครบ) · **ปุ่มอีเวนต์จากข้อมูลจริง (ค่ากลาง + p10–p90)** · ถัดไป: ติดป้าย ≥ 150 → eval_topics_
 
 ## ผล backtest v2 (2026-11-27) — รายละเอียดใน [reports/backtest_v2_2026-11-27.md](reports/backtest_v2_2026-11-27.md)
 - ต้นทุนสมจริงขึ้น: half-spread ตามช่วงราคา (ตารางงานวิจัย) · fee taker r·f·(1−f) r = 0.01 (gamma `feeSchedule`, culture_fees) ทั้งซื้อ/ขาย · ห้ามซื้อนอก 5–95¢ · checkpoint ชุดเดิม
@@ -108,6 +108,17 @@ GitHub Action ชม.ละครั้ง ─▶ data/hourly.json, news.json, l
 - ⚠️ อีเวนต์จาก tag/สัดส่วนมี selection bias (วันนั้นมีโพสต์เรื่องนั้นอยู่แล้ว) → ค่ากลางเอียงสูง · ไม่มี bias: วันหยุด, "เมื่อวาน…เด่น", คอลัมน์ next-day
 - รันใหม่: `python scripts/event_effects.py --fetch` (แก้เกณฑ์ใน event_defs.json แล้วรัน → build)
 
+### Forward plan (elon-forward-2026-12-01) — [research/forward/PLAN-forward.md](research/forward/PLAN-forward.md) · **ห้ามแก้ไฟล์ PLAN** (sha256 33bb2f94…18d7, `-text` ใน .gitattributes)
+- **Phase 1 order book** (deploy 1 ธ.ค.): ตาราง `orderbook_snapshots` (anon อ่านอย่างเดียว · depth = จำนวน shares ของ Yes ภายใน 1¢/5¢ จาก best) · `forward_meta` (`forward_start` ตั้งเองครั้งเดียว เมื่อเก็บต่อเนื่อง 24 ชม. — ขาด > 20 นาทีเริ่มนับใหม่)
+  - Edge Function `book_snap` (cron `elon-book-snap` ทุก 1 นาที) · ขอบเขต (user เลือก): **เฉพาะตลาด 48h** ที่ยังไม่ปิด (xtracker → slug.ts → gamma) · **ทุก 1 นาทีใน 6 ชม. สุดท้าย ไม่งั้นทุก 15 นาที** · CLOB `POST /books` ครั้งเดียวต่อรอบ (best bid/ask ใช้ max/min — เอกสารบอก bids เรียงลง แต่ของจริงเรียงขึ้น)
+  - retention 120 วัน (cron `elon-book-retention` 03:23 UTC) · Free plan: 211 B/แถว (~310 B รวม index) · ~8k แถว/ตลาด → คาด ~150 MB ใน 120 วัน (เกณฑ์ user: ถ้าคาด > 400 MB ต้องแจ้งก่อน)
+  - health: ตลาด 48h อยู่ใน 6 ชม. สุดท้าย + ไม่มี snapshot > 5 นาที → ⚠️ ครั้งเดียว / ✅ เมื่อกลับมา (`state.health.book_down`) · ทดสอบ: `select private.invoke_fn('health','{"simulate_book":"ทดสอบ"}')`
+  - เรียกด้วยมือ: `private.invoke_fn('book_snap','{"dry":true}')` (ไม่บันทึก) · `{"force":true}` (snapshot ทุกตลาดเดี๋ยวนี้) · สถานะ `select value from state where key='book_snap'`
+- **Phase 2 ความเสี่ยงช่วงเงียบ**: การ์ด `#silence-risk` ใน "วันนี้" (เหนือการ์ดช่วงเงียบ · `renderSilRisk`) + `_shared/silrisk.ts` (อัลกอริทึมเดียวกัน) · ข้อมูล `data/silence_risk_v3.json` (สำเนาที่ `_shared/silence_risk_v3.json` ต้องตรงกัน)
+  - เวลาเงียบ = now − โพสต์ล่าสุด · close = 12:00 ET ถัดไป · regime = DST สหรัฐฯ ตอนดู · เงียบ < 2 ชม. → "ยังไม่ถือเป็นช่วงเงียบ" · แถว R4 = 2/3/4/6/8 ที่ ≤ เวลาเงียบ × bin ชม.ที่เหลือ (เหลือ > 10 ชม. = ไม่มีในตาราง) · n < 20 สีเทา "ข้อมูลน้อย" · R5 แถว = floor(ชม.เงียบ) สูงสุด 10
+  - Telegram (poll, `state.silrisk`): 🔕 ครั้งเดียวต่อช่วงเงียบ เมื่อ P ≥ 40%, n ≥ 20, เหลือ ≤ 6 ชม. ถึง 12:00 ET · 🔔 "ช่วงเงียบจบแล้ว · เงียบไป X ชม." เมื่อมีโพสต์ใหม่ (เฉพาะช่วงเงียบที่เคยแจ้ง)
+- **Phase 3 (ยังไม่ทำ)**: forward_trades / forward_scores / `forward_paper` — รอไฟล์ backtest.py ของ edge PLAN-1 (silence model ของ H-recency) · ต้อง live ก่อน 5 ธ.ค. ~12:00 UTC (T−5h ของตลาด Dec 3–5 ถ้านับว่าเปิดหลัง forward_start)
+
 ### M1 Market observer — เฟส A: event study ราคา (2026-11-30) · [reports/market_study_2026-11-30.md](reports/market_study_2026-11-30.md)
 - `deno run -A scripts/market_study.ts` (cache `.cache/market_study/`: markets, prices/<slug>.json = ราคา 1 นาที 48 ชม. สุดท้าย, grid_v1.json = mid + P v1 ทุก 5 นาที) · 227 ตลาด (48h 135 · 7d 92) ปิด ม.ค.–พ.ย. 2026 · P v1 แบบ closed form (Poisson mixture = ค่าคาดหวังของ Monte-Carlo v1) · v1/v2/e* ไม่ได้แก้ · bootstrap 90% CI ระดับ event
 - ผลหลัก:
@@ -187,7 +198,7 @@ GitHub Action ชม.ละครั้ง ─▶ data/hourly.json, news.json, l
 ## ไฟล์
 - `supabase/functions/_shared/common.ts`: helper ร่วม (state, telegram, markets, /status, ข้อความโมเดล, `silenceLine`) · `model.ts` โมเดล · `silence.ts` P(ไม่โพสต์จนปิด) · `paper.ts` · `slug.ts`
 - `supabase/functions/poll|health|telegram|paper|history|trades/index.ts`
-- `supabase/migrations/`: `…140000_init` (ตาราง/RLS/Realtime) · `…140100_cron` (Vault/cron poll) · `…160000_phase1` (price_cache, webhook secret, `private.invoke_fn`, cron health, cleanup 2 วัน) · `20261126090000_phase2` (`hourly_counts()`, paper_decisions, paper_positions) · `20261127120000_phase3` (cron paper) · `20261129120000_silence` (`silence_gaps`, `silence_stats`) · `20261129150000_history` (cron history, my_trades, trades_auth)
+- `supabase/migrations/`: `…140000_init` (ตาราง/RLS/Realtime) · `…140100_cron` (Vault/cron poll) · `…160000_phase1` (price_cache, webhook secret, `private.invoke_fn`, cron health, cleanup 2 วัน) · `20261126090000_phase2` (`hourly_counts()`, paper_decisions, paper_positions) · `20261127120000_phase3` (cron paper) · `20261129120000_silence` (`silence_gaps`, `silence_stats`) · `20261129150000_history` (cron history, my_trades, trades_auth) · `20261201090000_orderbook` (orderbook_snapshots, forward_meta, cron book_snap/retention)
 - `template.html` → `python build.py` → `index.html` (build.py ดึง SNAP จาก index.html เดิม)
 
 ## วิธีเช็ก
@@ -220,7 +231,7 @@ $Q "select agent, market_slug, side, bucket, entry_price, exit_reason, pnl from 
 ## Deploy ซ้ำ
 ```bash
 git pull                                                     # มี bot commit ทุกชั่วโมง
-npx supabase functions deploy poll health telegram paper history trades --use-api # (CLI จะขอ --yes ในโหมด agent)
+npx supabase functions deploy poll health telegram paper history trades book_snap --use-api # (CLI จะขอ --yes ในโหมด agent)
 npx supabase db push --remote                                # เมื่อมี migration ใหม่
 python build.py                                              # เมื่อแก้ template.html
 ```
