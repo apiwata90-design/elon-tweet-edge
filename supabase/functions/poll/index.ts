@@ -4,12 +4,17 @@
 // 3) Telegram: (a) first post after ≥3 h silence (b) every new post while a market has < 6 h left
 //    every post line shows latency: posted → imported by xtracker → sent
 // 4) Telegram 🔕: market < 6 h left and silent ≥ 2 h → P(no post until close) from silence_stats() (resend on ≥ 10pp change)
+// 5) topics: unlabeled or keyword-labeled posts of the last 48 h → claude-haiku-5-5, ≤ 40 per call, ≤ 7 s;
+//    API error → keyword label · after an error the LLM is skipped for 5 min (state.topic_llm, read by "health")
 // Body {"test":true} → Telegram test · {"backfill":{"from":ISO,"to":ISO}} → upsert one window of posts (no alerts)
 import {
   cents, esc, fetchMarkets, fmtLeft, fmtMin, getJSON, HR, internalAuth, iso, json, loadSilenceStats, loadState, makeDescriber,
   Market, MIN, officialCount, pp, saveState, sb, shortTitle, silenceLine, telegram, th, XT,
 } from "../_shared/common.ts";
 import { silP } from "../_shared/silence.ts";
+import { classifyPosts, llmState, saveTopicRows } from "../_shared/topic.ts";
+
+const TOPIC_BUDGET_MS = 7_000, TOPIC_MAX = 40, LLM_COOLDOWN_MS = 5 * MIN;
 
 const SILENCE_MS = 3 * HR;       // (a)
 const FINAL_MS = 6 * HR;         // (b)
@@ -85,7 +90,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, backfill: { from: iso(from), to: iso(to), fetched: api.length, inserted: ids.size } });
     }
 
-    const st = await loadState(["last_post_at", "last_market_poll", "markets", "alerted_ids", "mid_hist", "jump_alerted", "silence_alerted"]);
+    const st = await loadState(["last_post_at", "last_market_poll", "markets", "alerted_ids", "mid_hist", "jump_alerted", "silence_alerted", "topic_llm"]);
     const firstRun = st.last_post_at == null;
     const patch: Record<string, unknown> = {};
 
@@ -178,6 +183,26 @@ Deno.serve(async (req) => {
     for (const msg of msgs) { try { await telegram(msg); } catch (e) { errs.push(String(e)); } }
     if (msgs.length) out.alerts = msgs.length;
     if (errs.length) out.alert_errors = errs;
+
+    // 5) topics (after alerts, so a slow LLM never delays Telegram)
+    try {
+      const llm = st.topic_llm ?? {};
+      const cooling = !!llm.down && Date.now() - (llm.last_try ?? 0) < LLM_COOLDOWN_MS;
+      // only the last 48 h (older posts: Edge Function "topics" backfill)
+      const { data, error } = await sb.from("posts").select("id,created_at,content,topic")
+        .gt("created_at", iso(now - 48 * HR)).or("topic.is.null,topic_src.eq.keyword")
+        .order("created_at", { ascending: false }).limit(TOPIC_MAX);
+      if (error) throw error;
+      const todo = (data ?? []).filter((p) => !cooling || p.topic == null);
+      if (todo.length) {
+        const r = await classifyPosts(todo, { deadline: Date.now() + TOPIC_BUDGET_MS, useLlm: !cooling, maxTimeout: 6_000 });
+        // a keyword-labeled post stays as it is when the LLM failed again (no rewrite)
+        const rows = r.rows.filter((x) => x.topic_src === "llm" || todo.find((p) => p.id === x.id)?.topic == null);
+        await saveTopicRows(rows, todo);
+        if (!cooling) patch.topic_llm = llmState(llm, r, Date.now());
+        out.topics = { todo: todo.length, saved: rows.length, llm: r.llmOk, requests: r.usage.requests, cooling, error: r.error ? `${r.error.kind}: ${r.error.message}`.slice(0, 200) : undefined };
+      }
+    } catch (e) { out.topic_error = String(e); }
 
     patch.poll_ok_at = now;  // A: health check reads this
     await saveState(patch);

@@ -458,7 +458,10 @@
     "paper": { "verify_jwt": false },
     "history": { "verify_jwt": false },
     // trades: called from the browser, checked against Vault 'trades_secret' inside the function
-    "trades": { "verify_jwt": false }
+    "trades": { "verify_jwt": false },
+    // topics: internal backfill (x-poll-secret) · labels: browser, checked against Vault 'trades_secret'
+    "topics": { "verify_jwt": false },
+    "labels": { "verify_jwt": false }
   },
 
   "edge_runtime": {

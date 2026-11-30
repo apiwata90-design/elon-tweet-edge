@@ -4,6 +4,8 @@
 //         posts-table count == xtracker stats.total for the market closing soonest (mismatch must persist 2 checks)
 // Normal → silent · problem → "⚠️ ระบบมีปัญหา: …" once · recovered → "✅ กลับมาปกติ (ล่มไป X นาที)"
 // Body: {"force":true} ignore the 4 h window · {"simulate":"reason"} inject a fake problem (testing)
+// LLM topic classifier (always, not only in the 4 h window): state.topic_llm.down (written by poll / topics) →
+//   "⚠️ LLM จัดหมวดโพสต์ใช้ไม่ได้" once · back up → "✅ LLM จัดหมวดโพสต์กลับมาใช้ได้" · {"simulate_llm":"reason"} = test
 import {
   esc, fmtMin, GM, HR, internalAuth, iso, json, loadState, Market, MIN, officialCount, saveState, sb, shortTitle, telegram, th, XT,
 } from "../_shared/common.ts";
@@ -23,8 +25,26 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const now = Date.now();
   try {
-    const st = await loadState(["markets", "poll_ok_at", "health"]);
+    const st = await loadState(["markets", "poll_ok_at", "health", "topic_llm"]);
     const h = st.health ?? { down: false };
+
+    // LLM topic classifier (independent of the market window)
+    const llm = st.topic_llm ?? {}, llmDown = !!llm.down || !!body?.simulate_llm;
+    let llmSent: string | null = null;
+    if (llmDown && !h.llm_alerted) {
+      const why = body?.simulate_llm ? `จำลอง: ${String(body.simulate_llm).slice(0, 80)}` : `${llm.last_error?.kind ?? "?"} · ${llm.last_error?.msg ?? ""}`;
+      const hint = llm.last_error?.kind === "auth" ? "\nkey ใช้ไม่ได้/หมดอายุ → สร้าง key ใหม่ แล้วรัน npx supabase secrets set ANTHROPIC_API_KEY=…"
+        : llm.last_error?.kind === "credit" ? "\nเครดิตหมด → เติมเงินที่ console.anthropic.com (Billing)" : "";
+      llmSent = `⚠️ <b>LLM จัดหมวดโพสต์ใช้ไม่ได้</b>: ${esc(why.slice(0, 300))}${hint}\nตอนนี้ใช้ keyword แทนชั่วคราว · ${th(now)} (เวลาไทย)`;
+    } else if (!llmDown && h.llm_alerted) {
+      llmSent = `✅ <b>LLM จัดหมวดโพสต์กลับมาใช้ได้</b> (ใช้ไม่ได้ไป ${Math.max(1, Math.round((now - (h.llm_since ?? now)) / MIN))} นาที)\n${th(now)} (เวลาไทย)`;
+    }
+    if (llmSent) {
+      await telegram(llmSent);
+      h.llm_alerted = llmDown;
+      h.llm_since = llmDown ? now : null;
+      await saveState({ health: h });
+    }
     const markets: Market[] = st.markets ?? [];
     const open = markets.filter((m) => m.s <= now && m.e > now).sort((a, b) => a.e - b.e);
     const inWindow = open.some((m) => m.e - now < WINDOW);
